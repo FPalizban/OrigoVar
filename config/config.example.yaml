@@ -1,0 +1,172 @@
+# =============================================================================
+# OrigoVar: single-sample variant-origin classification (germline / somatic / CH-like / artifact) of pediatric leukemia WGS
+# Copy to config/config.yaml and edit the paths. Only the project folder is read/written.
+# =============================================================================
+project: /path/to/project
+outdir: /path/to/project/origovar_results
+table_format: auto                 # parquet (pyarrow in env) or tsv.gz
+seed: 20261105
+
+# ---------------------------------------------------------------- inputs ----
+inputs:
+  case_crams: /path/to/project/input_raw/input_bam/*.cram
+  control_crams: /path/to/project/input_raw/input_bam/controls/*.cram
+  case_clinical: /path/to/project/clinical_metadata/clinical_metadata_leukemia_cases.tsv
+  control_clinical: /path/to/project/clinical_metadata/clinical_metadata_non_cancer_controls.tsv
+  sheets_dir: config/sheets       # written by `run.sh sheets`
+
+reference:
+  fasta: /path/to/project/reference/Homo_sapiens_assembly38.fasta
+  alt_fasta: /path/to/project/downloads/GRCh38.primary_assembly.genome.fa
+  chromosomes: [chr1, chr2, chr3, chr4, chr5, chr6, chr7, chr8, chr9, chr10, chr11, chr12, chr13, chr14,
+                chr15, chr16, chr17, chr18, chr19, chr20, chr21, chr22, chrX, chrY]
+
+# ------------------------------------------------------------- software -----
+software:
+  conda_base: /path/to/project/miniforge3
+  tools_bin: /path/to/project/conda_envs/origovar-tools/bin   # samtools bcftools gatk freebayes bwa tabix (container: /opt/conda/envs/origovar-tools/bin)
+  manta_bin: /path/to/project/conda_envs/origovar-manta/bin   # Manta 1.6, python2 (container: /opt/conda/envs/origovar-manta/bin)
+  bamsurgeon_bin: /path/to/project/conda_envs/origovar-bamsurgeon/bin   # (container: /opt/conda/envs/origovar-bamsurgeon/bin)
+  freebayes_modules: ""          # e.g. "freebayes/1.3.6" on an HPC with modules; "" = freebayes on PATH
+  singularity: /usr/bin/singularity
+
+# -------------------------------------------------------------- calling -----
+calling:
+  freebayes_region_mb: 3           # FreeBayes default arguments, run per region in parallel
+  manta_mode: tumor_only           # as the cohort (tumorSV.vcf.gz)
+
+# ------------------------------------------------------------ resources -----
+resources:
+  gencode_gtf: /path/to/project/resources_glide_full/gencode/gencode.v50.annotation.gtf.gz
+  clinvar_vcf: /path/to/project/resources_glide_full/clinvar/clinvar.vcf.gz
+  segdup_bed: /path/to/project/resources_glide_full/ucsc/hg38.segmentalDuplication.bed
+  blacklist_bed: /path/to/project/resources_glide_full/blacklist/hg38-blacklist.v2.sorted.bed
+  difficult_regions_bed: resources/GRCh38_alldifficultregions.bed.gz      # downloaded by `run.sh resources`
+  gnomad_af_vcf: resources/af-only-gnomad.hg38.vcf.gz                     # GATK resource: Mutect2 + population AF
+  panel_of_normals: resources/1000g_pon.hg38.vcf.gz                       # GATK public PoN for Mutect2
+  gnomad_dir: resources/gnomad_sites                                       # per-chromosome AF tables (built)
+  civic_dir: /path/to/project/resources_glide_full/civic
+  gene_sets:
+    ch_like: config/gene_sets/ch_like_genes.txt
+    leukemia_driver: config/gene_sets/pediatric_leukemia_driver_seed_genes.txt
+    predisposition: config/gene_sets/germline_predisposition_seed_genes.txt
+  external_gene_sets: config/external_gene_sets
+  pgx_variants: config/pgx_variants.tsv
+
+# ------------------------------------------------------------- controls -----
+controls:
+  n_spike: 4                       # held-out controls that receive spike-ins (never in background or training)
+  max_background: 0                # 0 = every other usable control builds the background
+
+# ---------------------------------------------------- truth set 1: spike-ins --
+spike:
+  purities: [0.3, 0.6, 0.9]        # leukemic cell fraction; clonal VAF = purity / 2
+  n_snv_random: 2000
+  n_indel_random: 300
+  n_snv_driver_cds: 200            # random positions in CDS of the leukemia driver genes
+  n_snv_ch_cds: 100                # CH-gene CDS, VAF 0.02-0.12 (independent of purity)
+  subclonal_fraction: 0.3          # these sites get VAF = purity/2 * U(0.2, 0.7)
+  min_distance_to_variant: 50
+  mindepth: 10
+
+# --------------------------------------------- truth set 2: SEQC2 mixtures --
+seqc2:
+  enabled: true
+  reference: /path/to/project/ib_results/reference/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna
+  normal_bam: /path/to/project/ib_results/bam/HCC1395BL.markdup.bam
+  mixture_glob: /path/to/project/ib_results/mixtures/MIX_TF*.bam
+  truth_snv_vcf: ""                # SEQC2 high-confidence somatic SNVs (filled by `run.sh check` if found)
+  truth_indel_vcf: ""
+  truth_bed: ""                    # SEQC2 high-confidence regions
+
+# ------------------------------------------------------------- features -----
+features:
+  sv_window: 10000
+  germline_sv_window: 500
+  germline_sv_min_controls: 2
+  nearest_gene_window: 100000
+
+# weak-labelling thresholds (labeling functions; also the manuscript's rules v1/v2)
+rules:
+  min_dp: 10
+  min_ao: 3
+  het_lo: 0.35
+  het_hi: 0.65
+  hom_lo: 0.85
+  very_low_vaf: 0.02
+  min_qual: 20
+  somatic_vaf_lo: 0.05
+  somatic_vaf_hi: 0.30
+  ch_vaf_lo: 0.02
+  ch_vaf_hi: 0.25
+  gnomad_common: 0.001
+  context_llr: 4.0                 # |log-likelihood ratio| germline vs somatic needed for the context labeling functions
+
+sample_context:
+  bin_mb: 2
+  min_markers_per_bin: 30
+  segment_threshold: 4.0           # binary segmentation: minimum |t| to split
+  overdispersion: 0.005            # starting value only: rho is estimated per sample from heterozygous SNPs
+  min_offset: 0.06                 # allelic offset needed to call a segment imbalanced (>= 10 Mb) ...
+  min_segment_mb: 10
+  min_offset_llr: 30               # ... and a log-likelihood ratio vs balanced of at least this
+  default_tumor_fraction: 0.8      # used only when neither copy-number segments nor private SNVs identify it
+
+# ---------------------------------------------------------------- model -----
+model:
+  classes: [germline, somatic, CH_like, artifact]
+  folds: 5
+  val_fraction: 0.2
+  cap_per_class: 30000             # training rows per weak class per patient
+  min_label_confidence: 0.6        # label-model probability needed to train on a row
+  threads: 10
+  hidden_dim: 256
+  n_members: 8                     # TabM-style parameter-efficient ensemble (shared trunk, k heads)
+  dropout: 0.15
+  recon_weight: 0.1                # masked-feature denoising (the generative/self-supervised component)
+  mask_rate: 0.25
+  gce_q: 0.7                       # generalized cross-entropy: robust to label noise
+  lr: 0.001
+  weight_decay: 0.0001
+  batch_size: 2048
+  epochs: 25
+  patience: 5
+  conformal_alpha: 0.10
+  specs:
+    full:          {views: [B, A, context], recon: true}
+    view_B_only:   {views: [B], recon: true}
+    no_context:    {views: [B, A], recon: true}
+    no_recon:      {views: [B, A, context], recon: false}
+    hgb_full:      {views: [B, A, context], backend: hgb}
+    logistic_full: {views: [B, A, context], backend: logistic}
+    hgb_view_B:    {views: [B], backend: hgb}
+  primary: full
+
+# --------------------------------------------------------------- analysis ---
+discovery:
+  top_n_variants: 5000
+  top_n_genes: 50
+concordance:
+  n_permutations: 2000
+  framework_sets:                  # gene sets from resolved held-out predictions
+    somatic_resolved: {classes: [somatic], min_samples: 1}
+    somatic_recurrent: {classes: [somatic], min_samples: 2}
+    ch_like: {classes: [CH_like], min_samples: 1}
+comparators:
+  deepsomatic: {enabled: false, image: "docker://google/deepsomatic:1.8.0", model_type: WGS_TUMOR_ONLY}
+  clairs_to:   {enabled: false, image: "docker://hkubal/clairs-to:latest", platform: ilmn}
+
+# -------------------------------------------------- SLURM (<=20 cores, <=200 GB)
+slurm:
+  small:      {threads: 1,  mem_mb: 8000,   runtime: 240}
+  index:      {threads: 4,  mem_mb: 8000,   runtime: 360}
+  freebayes:  {threads: 20, mem_mb: 120000, runtime: 2880}
+  manta:      {threads: 16, mem_mb: 64000,  runtime: 1440}
+  mutect2:    {threads: 16, mem_mb: 96000,  runtime: 2880}
+  convert:    {threads: 8,  mem_mb: 16000,  runtime: 720}
+  bwa_index:  {threads: 2,  mem_mb: 16000,  runtime: 720}
+  bamsurgeon: {threads: 20, mem_mb: 96000,  runtime: 2880}
+  features:   {threads: 4,  mem_mb: 160000, runtime: 1440}
+  background: {threads: 4,  mem_mb: 160000, runtime: 1440}
+  train:      {threads: 10, mem_mb: 120000, runtime: 2880}
+  analysis:   {threads: 4,  mem_mb: 160000, runtime: 1440}

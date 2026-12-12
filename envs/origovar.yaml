@@ -1,0 +1,19 @@
+# Analysis environment (created by `run.sh setup` in <project>/conda_envs/origovar). No deep-learning
+# framework is needed: the neural model is implemented in NumPy.
+name: origovar
+channels: [conda-forge, bioconda, nodefaults]
+dependencies:
+  - python=3.11
+  - snakemake-minimal>=8.20,<9
+  - snakemake-executor-plugin-slurm>=0.11
+  - numpy>=1.26,<2.1
+  - pandas>=2.1
+  - pyarrow>=14
+  - scipy>=1.11
+  - scikit-learn>=1.4
+  - matplotlib>=3.8
+  - pyyaml>=6
+  - bcftools>=1.19
+  - samtools>=1.19
+  - htslib>=1.19
+  - pip

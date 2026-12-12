@@ -1,0 +1,15 @@
+name: synthetic end-to-end test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install "numpy<2.1" pandas pyarrow scipy scikit-learn matplotlib pyyaml
+      - name: numbers quoted in the paper match results/tables
+        run: python scripts/check_paper_numbers.py
+      - run: python tests/make_synthetic.py --out /tmp/syn --repo .
+      - run: TEST_CORES=2 python tests/run_chain.py /tmp/syn/config/config.yaml

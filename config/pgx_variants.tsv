@@ -1,0 +1,5 @@
+gene	rsid	allele	function
+TPMT	rs1800462	*2	no function
+TPMT	rs1800460	*3B (with rs1142345 = *3A)	no function
+TPMT	rs1142345	*3C (with rs1800460 = *3A)	no function
+NUDT15	rs116855232	*3	no function

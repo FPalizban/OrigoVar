@@ -1,0 +1,10 @@
+# Spike-in simulation (BAMSurgeon) in its own environment: <project>/conda_envs/origovar-bamsurgeon
+name: origovar-bamsurgeon
+channels: [conda-forge, bioconda, nodefaults]
+dependencies:
+  - python=3.9
+  - bamsurgeon
+  - bwa
+  - samtools
+  - picard
+  - pysam

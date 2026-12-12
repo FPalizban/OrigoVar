@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OrigoVar</title>
+<meta name="description" content="OrigoVar: weakly supervised variant-origin classification from a single whole-genome sample. Interactive pipeline and results.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F0E6; --paper:#FBF8F1; --surface:#FFFDF8; --ink:#1E1A15; --ink2:#4A4339; --muted:#7A7062; --hair:#DDD5C5; --hair2:#EAE4D7;
+  --stage:#FFFDF8; --stage-line:#CFC6B4; --node:#FFFFFF; --node-ink:#1E1A15;
+  --germ:#2F5DA8; --soma:#C4462E; --ch:#86418F; --art:#178A6C; --unres:#B8810F; --neutral:#A39A8B;
+  --gold:#9A6B12; --focus:#2F5DA8; --shadow:0 1px 2px rgba(40,30,10,.06),0 8px 28px rgba(40,30,10,.07);
+  --fd:"Cormorant Garamond",Georgia,"Times New Roman",serif; --fs:"IBM Plex Sans",system-ui,-apple-system,sans-serif; --fm:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#100E0B; --paper:#15130F; --surface:#1B1814; --ink:#EDE6D8; --ink2:#C9C0AF; --muted:#9A907F; --hair:#332D25; --hair2:#262119;
+  --stage:#17140F; --stage-line:#4A4236; --node:#201C17; --node-ink:#EDE6D8;
+  --germ:#5F8BE0; --soma:#E0603F; --ch:#B56FC4; --art:#2FAA86; --unres:#C8921C; --neutral:#6E665A;
+  --gold:#D8A93C; --focus:#8FB0F0; --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35); color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#100E0B; --paper:#15130F; --surface:#1B1814; --ink:#EDE6D8; --ink2:#C9C0AF; --muted:#9A907F; --hair:#332D25; --hair2:#262119;
+  --stage:#17140F; --stage-line:#4A4236; --node:#201C17; --node-ink:#EDE6D8;
+  --germ:#5F8BE0; --soma:#E0603F; --ch:#B56FC4; --art:#2FAA86; --unres:#C8921C; --neutral:#6E665A;
+  --gold:#D8A93C; --focus:#8FB0F0; --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35); color-scheme:dark }
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.6 var(--fs);font-variant-numeric:tabular-nums;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+a{color:var(--germ);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+button,select,input{font:inherit;color:inherit}
+.mono{font-family:var(--fm);font-size:.86em}
+.wrap{max-width:1320px;margin:0 auto}
+h1,h2,h3{font-family:var(--fd);font-weight:600;letter-spacing:.005em;line-height:1.08;margin:0}
+h2{font-size:clamp(1.9rem,3.2vw,2.6rem)}
+h3{font-size:1.35rem}
+p{margin:0 0 .8rem}
+.muted{color:var(--muted)}
+.eyebrow{font:500 .72rem/1 var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- top bar ---------- */
+#topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--hair);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0;padding:10px max(16px,env(safe-area-inset-left,0px))}
+.bar{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--ink);margin-right:auto}
+.brand svg{width:34px;height:34px;flex:none}
+.brand-name{font:700 1.55rem/1 var(--fd);letter-spacing:.01em}
+.brand-sub{display:block;font:500 .66rem/1.2 var(--fm);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.controls{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.ctl{display:flex;align-items:center;gap:8px}
+.ctl-label{font:500 .7rem/1 var(--fm);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+select{background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:6px 28px 6px 10px;font-size:.9rem;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px;background-repeat:no-repeat;max-width:250px}
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:6px 12px;font-size:.88rem;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--muted)}
+.btn svg{width:14px;height:14px;fill:currentColor}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.btn.icon{padding:6px 8px}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=range]{width:96px;accent-color:var(--gold)}
+
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px 48px;align-items:end;padding:38px 0 22px}
+.hero h1{font-size:clamp(2.3rem,5vw,3.9rem);font-weight:600}
+.hero h1 em{font-style:italic;color:var(--gold);font-weight:500}
+.hero p{font-size:1.04rem;color:var(--ink2);max-width:40rem}
+.etym{font:italic 500 1.05rem/1.4 var(--fd);color:var(--muted);margin-top:10px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fact{background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:12px 14px;position:relative;overflow:hidden}
+.fact b{display:block;font:600 1.7rem/1.1 var(--fd)}
+.fact span{font-size:.8rem;color:var(--ink2);line-height:1.35;display:block;margin-top:3px}
+.fact::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,var(--ink))}
+@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- stage ---------- */
+.stage-card{background:var(--stage);border:1px solid var(--hair);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.stage-head{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--hair2)}
+.stage-head .eyebrow{margin-right:auto}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.8rem;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.stage-body{display:grid;grid-template-columns:1fr}
+.stage-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;position:relative;min-width:0}
+#flow{display:block;width:100%;min-width:1040px;height:auto}
+#flow text{font-family:var(--fs);fill:var(--node-ink)}
+.node rect.box{fill:var(--node);stroke:var(--stage-line);stroke-width:1.2;transition:stroke .25s,stroke-width .25s}
+.node{cursor:pointer}
+.node:hover rect.box,.node:focus-visible rect.box{stroke:var(--ink);stroke-width:1.8}
+.node.active rect.box{stroke:var(--gold);stroke-width:2.4}
+.node .t{font-weight:600;font-size:15px}
+.node .s{font-size:12px;fill:var(--muted)!important}
+.node .k{font-family:var(--fm)!important;font-size:10px;letter-spacing:.12em;fill:var(--muted)!important}
+.wire{fill:none;stroke:var(--stage-line);stroke-width:1.4}
+.wire.lit{stroke:var(--gold);stroke-width:2}
+.colhead{font-family:var(--fm)!important;font-size:10.5px;letter-spacing:.16em;fill:var(--muted)!important}
+.tick{transition:fill .3s}
+.bin rect.box{fill:var(--node);stroke:var(--stage-line)}
+.bin .fill{transition:width .5s}
+.bin .cnt{font-family:var(--fm)!important;font-size:11px}
+.dot{pointer-events:none}
+.readout{border-top:1px solid var(--hair2);padding:16px 20px 18px;display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:12px 28px;min-width:0;align-items:start}
+@media (max-width:820px){.readout{grid-template-columns:1fr}}
+#ro-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 22px}
+#ro-body>p{grid-column:1/-1}
+.readout h3{font-size:1.25rem}
+.metric{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--hair)}
+.metric .l{font-size:.84rem;color:var(--ink2)}
+.metric .v{font:600 1.2rem/1 var(--fd)}
+.metric .n{grid-column:1/-1;font-size:.74rem;color:var(--muted)}
+.pill{display:inline-block;font:500 .7rem/1 var(--fm);padding:4px 7px;border-radius:99px;border:1px solid var(--hair);color:var(--ink2)}
+
+/* run log */
+.runlog{border-top:1px solid var(--hair2);background:var(--paper)}
+.runlog summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:9px 18px;font:500 .78rem/1 var(--fm);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.runlog summary::-webkit-details-marker{display:none}
+.runlog summary .st{margin-left:auto;text-transform:none;letter-spacing:0;color:var(--muted)}
+.chev{transition:transform .2s}
+details[open] .chev{transform:rotate(180deg)}
+#log{max-height:210px;overflow:auto;padding:4px 18px 14px;font:400 .8rem/1.65 var(--fm);color:var(--ink2)}
+#log div{white-space:pre-wrap;word-break:break-word}
+#log .ts{color:var(--muted);margin-right:10px}
+#log .ok{color:var(--art)} #log .warn{color:var(--soma)} #log .hl{color:var(--gold)}
+
+/* caption (tour) */
+.caption{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;width:min(640px,calc(100% - 32px));
+  background:var(--ink);color:var(--bg);border-radius:14px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.caption .cm{display:flex;gap:10px;align-items:center;font:500 .7rem/1 var(--fm);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+.caption .ct{font:500 1.28rem/1.35 var(--fd);margin:8px 0 10px}
+.caption .cb{font-size:.88rem;opacity:.85;margin-bottom:12px}
+.caption .row{display:flex;gap:8px;align-items:center}
+.caption button{background:transparent;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);color:var(--bg);border-radius:8px;padding:5px 11px;cursor:pointer;font-size:.85rem}
+.caption .keys{margin-left:auto;font:400 .7rem/1 var(--fm);opacity:.6}
+
+/* drawer + modal */
+.scrim{position:fixed;inset:0;background:rgba(15,12,8,.45);z-index:45}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--surface);z-index:50;box-shadow:-20px 0 50px rgba(0,0,0,.25);display:flex;flex-direction:column;
+  padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.drawer-head{display:flex;justify-content:space-between;gap:12px;padding:20px 22px 12px;border-bottom:1px solid var(--hair2)}
+.drawer-head h2{font-size:1.7rem}
+.drawer-filters{padding:12px 22px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--hair2)}
+.drawer-filters input{background:var(--paper);border:1px solid var(--hair);border-radius:8px;padding:8px 11px;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--hair);background:transparent;border-radius:99px;padding:3px 10px;font-size:.78rem;cursor:pointer;color:var(--ink2)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.drawer-list{overflow:auto;padding:8px 22px 24px}
+.reg{padding:12px 0;border-bottom:1px solid var(--hair2)}
+.reg-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.reg-top b{font-size:1rem}
+.reg-top .mono{color:var(--muted)}
+.reg p{margin:.3rem 0 0;font-size:.86rem;color:var(--ink2)}
+.tag{font:500 .66rem/1 var(--fm);letter-spacing:.08em;text-transform:uppercase;padding:3px 6px;border-radius:4px;background:var(--hair2);color:var(--ink2)}
+.modal-root{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(15,12,8,.45)}
+.modal{background:var(--surface);border-radius:16px;width:min(720px,100%);max-height:min(86vh,760px);display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.35);overflow:hidden}
+.modal-head{display:flex;gap:12px;align-items:flex-start;padding:20px 22px 10px}
+.modal-head h2{font-size:1.9rem}
+.modal-head .act{margin-left:auto;display:flex;gap:6px}
+.tabs{display:flex;gap:4px;padding:0 22px;border-bottom:1px solid var(--hair2);overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 10px;cursor:pointer;color:var(--muted);font-size:.9rem;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+.modal-body{padding:18px 22px 24px;overflow:auto;font-size:.95rem}
+.modal-body ul{padding-left:1.1rem;margin:.2rem 0 .8rem}
+.modal-body code{font-family:var(--fm);font-size:.84em;background:var(--hair2);padding:1px 5px;border-radius:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:.9rem}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500}
+
+/* ---------- chain of results ---------- */
+.chain{position:relative;padding:40px 0 10px}
+.chain::before{content:"";position:absolute;left:19px;top:60px;bottom:0;width:1px;background:linear-gradient(var(--hair),var(--hair) 70%,transparent)}
+.link{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 18px;margin-bottom:46px}
+.link .num{width:40px;height:40px;border-radius:50%;background:var(--surface);border:1px solid var(--hair);display:grid;place-items:center;font:600 1.2rem/1 var(--fd);color:var(--gold);position:relative;z-index:1}
+.panel{background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:22px 22px 18px;box-shadow:var(--shadow);min-width:0}
+.panel-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:end;margin-bottom:14px}
+.panel-head p{margin:.45rem 0 0;color:var(--ink2);max-width:52rem}
+.seg{display:inline-flex;border:1px solid var(--hair);border-radius:9px;overflow:hidden;flex-wrap:wrap}
+.seg button{background:transparent;border:0;padding:6px 11px;font-size:.84rem;cursor:pointer;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--hair)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+@media (max-width:720px){.panel-head{grid-template-columns:1fr}}
+.chart{width:100%;overflow-x:auto}
+.chart svg{display:block;width:100%;height:auto;min-width:300px}
+.chart text{font-family:var(--fs);fill:var(--ink2);font-size:12px}
+.axis line,.axis path{stroke:var(--hair)} .grid line{stroke:var(--hair2)}
+.takeaway{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--hair2);font-size:.9rem;color:var(--ink2)}
+.takeaway b{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.tip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:.8rem;line-height:1.4;max-width:260px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.tip b{font-weight:600}
+table.data{border-collapse:collapse;width:100%;font-size:.84rem;margin-top:10px}
+table.data th,table.data td{padding:5px 8px;border-bottom:1px solid var(--hair2);text-align:right}
+table.data th:first-child,table.data td:first-child{text-align:left}
+table.data th{font-weight:600;color:var(--ink2)}
+.tbl-wrap{overflow-x:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.slider-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:.88rem;color:var(--ink2);margin-top:8px}
+
+/* explainer */
+.ex-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}
+@media (max-width:900px){.ex-grid{grid-template-columns:minmax(0,1fr)}}
+.ex-note{font-size:.88rem;color:var(--ink2)}
+footer{border-top:1px solid var(--hair);margin-top:30px;padding:26px 0 40px;font-size:.88rem;color:var(--muted);display:flex;gap:10px 28px;flex-wrap:wrap}
+footer b{color:var(--ink);font-family:var(--fd);font-size:1.2rem}
+@media (max-width:720px){#topbar{position:static}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+<style>[hidden]{display:none!important}img{max-width:100%}body{margin:0}</style>
+</head>
+<body>
+
+
+<header id="topbar">
+  <div class="bar">
+    <a class="brand" href="#top" aria-label="OrigoVar home">
+      <span><span class="brand-name">OrigoVar</span><span class="brand-sub">variant origin · one genome</span></span>
+    </a>
+    <div class="controls">
+      <div class="ctl"><label class="ctl-label" for="case">Genome</label>
+        <select id="case">
+          <optgroup label="SEQC2 mixtures (public truth)">
+            <option value="seqc2_10">SEQC2 · 10% tumor</option><option value="seqc2_20">SEQC2 · 20% tumor</option>
+            <option value="seqc2_40" selected>SEQC2 · 40% tumor</option><option value="seqc2_60">SEQC2 · 60% tumor</option><option value="seqc2_80">SEQC2 · 80% tumor</option>
+          </optgroup>
+          <optgroup label="Spike-in genomes (mean of 3)">
+            <option value="spike_30">Spike-in · 30% tumor</option><option value="spike_60">Spike-in · 60% tumor</option><option value="spike_90">Spike-in · 90% tumor</option>
+          </optgroup>
+          <optgroup label="Leukemia cohort (aggregate)"><option value="cohort">23 cases · median genome</option></optgroup>
+        </select></div>
+      <div class="ctl">
+        <button class="btn primary" id="run" title="Run (R)"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg><span>Run</span></button>
+        <button class="btn icon" id="skip" title="Skip to result" aria-label="Skip to result"><svg viewBox="0 0 16 16"><path d="M2.5 3v10l7-5zM9.5 3v10l5-5z"/></svg></button>
+        <button class="btn icon" id="replay" title="Replay" aria-label="Replay"><svg viewBox="0 0 16 16"><path d="M8 2.2a5.8 5.8 0 1 1-5.4 3.7l1.5.6A4.2 4.2 0 1 0 8 3.8V6L4.6 3 8 0z"/></svg></button>
+      </div>
+      <div class="ctl"><label class="ctl-label" for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.25" value="1"><output id="speedv" class="mono">1×</output></div>
+      <div class="ctl">
+        <button class="btn" id="tourbtn" title="Guided tour (P)"><svg viewBox="0 0 16 16"><path d="M2 2.5h12v8H9l-3 3v-3H2z"/></svg>Tour</button>
+        <button class="btn" id="regbtn" title="Tools and resources (G)"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Tools</button>
+        <button class="btn icon" id="theme" title="Theme (T)" aria-label="Toggle light or dark theme"><svg viewBox="0 0 16 16"><path d="M8 1.5a6.5 6.5 0 1 0 0 13z"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Pediatric leukemia · whole-genome sequencing · no matched normal</div>
+      <h1 style="margin-top:12px">Where did this variant <em>come from?</em></h1>
+      <p style="margin-top:14px">OrigoVar reads one blood whole genome, with no matched normal, and gives every small variant an origin: <b style="color:var(--germ)">germline</b>, <b style="color:var(--soma)">somatic</b>, <b style="color:var(--ch)">clonal-hematopoiesis-like</b> or <b style="color:var(--art)">artifact</b>. Variants it cannot place stay in an <b style="color:var(--unres)">unresolved</b> layer. It learns from expert rules (weak labels), and we test it on truth genomes that it never saw. It is built for samples with a <b>low tumor fraction</b> and works on standard 35× WGS.</p>
+      <div class="etym">origo, originis <span style="font-style:normal">(Latin)</span> — the beginning, the source</div>
+    </div>
+    <div class="facts">
+      <div class="fact" style="--c:var(--germ)"><b>72–85%</b><span>of private germline variants recovered — no database or panel of normals can remove any</span></div>
+      <div class="fact" style="--c:var(--art)"><b>0.16 → 0.58</b><span>Mutect2 tumor-only somatic precision after the OrigoVar filter (SEQC2, 10% tumor)</span></div>
+      <div class="fact" style="--c:var(--soma)"><b>0.5% vs 6.6%</b><span>true somatic variants lost: OrigoVar vs a panel of normals (10% tumor)</span></div>
+      <div class="fact" style="--c:var(--gold)"><b>r = 0.98</b><span>estimated vs true tumor fraction (SEQC2)</span></div>
+    </div>
+  </section>
+
+  <section class="stage-card" aria-label="Interactive pipeline">
+    <div class="stage-head">
+      <span class="eyebrow">The chain · click any step to open it</span>
+      <div class="legend">
+        <span><i style="--c:var(--germ)"></i>germline</span><span><i style="--c:var(--soma)"></i>somatic</span><span><i style="--c:var(--ch)"></i>CH-like</span>
+        <span><i style="--c:var(--art)"></i>artifact</span><span><i style="--c:var(--unres)"></i>unresolved</span><span><i style="--c:var(--neutral)"></i>not yet classified</span>
+      </div>
+    </div>
+    <div class="stage-body">
+      <div class="stage-scroll"><svg id="flow" viewBox="0 0 1320 520" role="img" aria-labelledby="flowtitle"><title id="flowtitle">OrigoVar pipeline: input genome, callers, evidence views, labelling functions, label model, end model, conformal prediction and five output classes</title></svg></div>
+      <aside class="readout" aria-live="polite">
+        <div><div class="eyebrow" id="ro-kind">Readout</div><h3 id="ro-title" style="margin-top:6px">Press Run</h3></div>
+        <div id="ro-body"><p class="muted" style="font-size:.9rem">Pick a genome in the bar above and press <b>Run</b>. Variants flow through the chain and collect in the output bins. On truth genomes, each bin then shows how many of its calls were correct; the unresolved layer is shown for the cohort.</p></div>
+      </aside>
+    </div>
+    <details class="runlog" id="runlog">
+      <summary><svg class="chev" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Run log<span class="st" id="logst">idle</span></summary>
+      <div id="log" role="log"></div>
+    </details>
+  </section>
+
+  <div class="chain" id="results">
+    <div class="eyebrow" style="padding-left:58px;margin-bottom:22px">The results, link by link</div>
+
+    <div class="link" id="r0"><div class="num">I</div><div class="panel">
+      <div class="panel-head"><div><h2>Built for low tumor fraction</h2><p>Private germline variants are in no database and in no control, so population filters and panels of normals cannot remove them. In tumor-only data they become false somatic calls. At 10–30% tumor, OrigoVar finds most of them and keeps almost every true somatic variant.</p></div></div>
+      <div class="two"><div><h3 style="margin-bottom:6px">Private germline variants recovered</h3><div class="chart" id="c-priv"></div></div>
+        <div><h3 style="margin-bottom:6px">True somatic variants lost</h3><div class="chart" id="c-cost"></div></div></div>
+      <div class="takeaway"><b>What this means:</b> used as a germline filter at 10% tumor, OrigoVar raised Mutect2 tumor-only somatic precision from 0.16 to 0.58 and removed 0.5% of true somatic variants, against 6.6% for a panel of normals. It was also better on private variants than the rules it learned from. OrigoVar is designed for this setting; at 40% tumor or more, a panel of normals alone is the better filter.</div>
+    </div></div>
+
+    <div class="link" id="r1"><div class="num">II</div><div class="panel">
+      <div class="panel-head"><div><h2>Agreement is not accuracy</h2><p>OrigoVar and other learners trained on the same weak labels all agree well with those labels. Switch to accuracy on truth genomes and the picture changes: the model that agrees best is not the most accurate.</p></div>
+        <div class="seg" role="group" aria-label="Measure"><button aria-pressed="true" data-m="agree">Agreement</button><button aria-pressed="false" data-m="germ">Germline F1</button><button aria-pressed="false" data-m="soma">Somatic precision</button></div></div>
+      <div class="chart" id="c-agree"></div>
+      <div class="takeaway" id="t-agree"></div>
+    </div></div>
+
+    <div class="link" id="r2"><div class="num">III</div><div class="panel">
+      <div class="panel-head"><div><h2>The germline filter</h2><p>Start from Mutect2 tumor-only calls and remove germline variants in different ways. Choose a truth set; hover a point for numbers. The paired tumor/normal call is the reference. The shaded part (40% tumor or more) is outside the range OrigoVar is designed for.</p></div>
+        <div class="seg" role="group" aria-label="Truth set" id="gf-ts"><button aria-pressed="true" data-v="seqc2">SEQC2</button><button aria-pressed="false" data-v="spike">Spike-ins</button></div></div>
+      <div class="seg" role="group" aria-label="Metric" id="gf-m" style="margin-bottom:6px"><button aria-pressed="false" data-v="P">Precision</button><button aria-pressed="false" data-v="R">Recall</button><button aria-pressed="true" data-v="F1">F1</button></div>
+      <div class="chart" id="c-filter"></div>
+      <div class="legend" id="gf-legend" style="margin-top:6px"></div>
+      <div class="takeaway" id="t-filter"></div>
+    </div></div>
+
+    <div class="link" id="r3"><div class="num">IV</div><div class="panel">
+      <div class="two">
+        <div><h2>Tumor fraction</h2><p class="muted" style="margin-top:6px">Estimated from allelic imbalance where the genome has copy-number changes.</p><div class="chart" id="c-tf"></div></div>
+        <div><h2>Detection limit</h2><p class="muted" style="margin-top:6px">Recall of spiked somatic variants by observed VAF (spike-in genomes).</p><div class="chart" id="c-vaf"></div></div>
+      </div>
+      <div class="takeaway"><b>Read together:</b> tumor fraction is estimated well (r = 0.98, median error 0.05). Somatic recall follows the VAF window of the somatic rules (0.05–0.30): high at VAF 0.2–0.3, zero below 0.1. Clonal-hematopoiesis-range variants (VAF &lt; 0.1) are below the limit of 35× WGS. The View-B-only model, which never sees VAF, finds some of them.</div>
+    </div></div>
+
+    <div class="link" id="r4"><div class="num">V</div><div class="panel">
+      <div class="panel-head"><div><h2>Thirteen rules, one vote each</h2><p>Share of cohort variants on which each labelling function voted (log scale). Artifact and germline rules vote often; somatic rules rarely; two never fire.</p></div></div>
+      <div class="chart" id="c-lf"></div>
+    </div></div>
+
+    <div class="link" id="r5"><div class="num">VI</div><div class="panel">
+      <div class="panel-head"><div><h2>23 leukemia genomes and the unresolved layer</h2><p>Aggregate results only. Unresolved variants are not forced into a class; most have germline-like VAF, so they are a pool for review, not new leukemia genes.</p></div></div>
+      <div class="two"><div class="chart" id="c-cohort"></div><div class="chart" id="c-unres"></div></div>
+    </div></div>
+
+    <div class="link" id="r6"><div class="num">VII</div><div class="panel">
+      <div class="panel-head"><div><h2>Inside the end model</h2><p>A TabM-style ensemble: eight members share the same weights; each has its own small scaling vectors, so they disagree a little, and the average is a calibrated ensemble. Hover a member. Move the slider to see why the noise-robust loss helps with wrong weak labels.</p></div></div>
+      <div class="ex-grid">
+        <div class="chart" id="c-model"></div>
+        <div><div class="chart" id="c-gce"></div>
+          <div class="slider-row"><label for="q">q</label><input id="q" type="range" min="0.1" max="1" step="0.05" value="0.7"><output id="qv" class="mono">0.70</output><span class="muted">OrigoVar uses q = 0.7</span></div>
+          <p class="ex-note" style="margin-top:10px">Cross-entropy punishes a confident disagreement without limit, so a few wrong weak labels can pull the model. Generalized cross-entropy caps that penalty at 1/q. Masked-feature reconstruction (25% of inputs hidden, then rebuilt) is a second, self-supervised task that keeps the shared layers general.</p>
+          <button class="btn" id="maskbtn" style="margin-top:4px">Mask 25% of features</button></div>
+      </div>
+    </div></div>
+  </div>
+
+  <footer>
+    <div><b>OrigoVar</b></div>
+    <div>Code: <a href="https://github.com/FPalizban/OrigoVar">github.com/FPalizban/OrigoVar</a></div>
+    <div style="max-width:520px">Funding: Institutional Development Funds from the Children&#8217;s Hospital of Philadelphia to the Center for Applied Genomics, and the Children&#8217;s Hospital of Philadelphia Endowed Chair in Genomic Research to Hakon Hakonarson.</div>
+  </footer>
+</main>
+
+<div class="caption" id="caption" hidden>
+  <div class="cm"><span id="cap-step">1 / 9</span><span>Guided tour</span></div>
+  <div class="ct" id="cap-title"></div><div class="cb" id="cap-text"></div>
+  <div class="row"><button id="cap-prev">← Back</button><button id="cap-next">Next →</button><button id="cap-x">Close</button><span class="keys">← → · Esc</span></div>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Tools and resources">
+  <div class="drawer-head"><div><div class="eyebrow">Registry</div><h2>Every tool, resource and model</h2></div><button class="btn icon" id="drawer-x" aria-label="Close">✕</button></div>
+  <div class="drawer-filters"><input id="reg-q" type="search" placeholder="Search tools, resources, models…" autocomplete="off"><div class="chips" id="reg-chips"></div></div>
+  <div class="drawer-list" id="reg-list"></div>
+</aside>
+<div class="modal-root" id="modal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <div class="modal-head"><div><div class="eyebrow" id="m-eyebrow"></div><h2 id="m-title" style="margin-top:6px"></h2></div>
+    <div class="act"><button class="btn icon" id="m-next" title="Next step" aria-label="Next step"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l7-5.5z"/></svg></button><button class="btn icon" id="m-x" aria-label="Close">✕</button></div></div>
+  <nav class="tabs" id="m-tabs" role="tablist"></nav><div class="modal-body" id="m-body"></div>
+</div></div>
+<div class="tip" id="tip" hidden></div>
+
+<script src="data/origovar_data.js"></script>
+<script>
+(() => {
+const D = window.ORIGOVAR;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const NS = "http://www.w3.org/2000/svg";
+const S = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const H = (tag, attrs = {}, html) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const rhu = (v, d) => (Math.round(+v * 10 ** d + 1e-9) / 10 ** d).toFixed(d);  // round half up, as in the paper
+const f2 = v => v == null ? "–" : rhu(v, 2), f3 = v => v == null ? "–" : rhu(v, 3);
+const pct = v => (100 * v).toFixed(v < 0.01 ? 2 : 1) + "%";
+const big = n => n >= 1e6 ? (n / 1e6).toFixed(2) + " M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + " k" : String(Math.round(n));
+const CLS = { germline: "--germ", somatic: "--soma", CH_like: "--ch", artifact: "--art", unresolved: "--unres" };
+const CNAME = { germline: "Germline", somatic: "Somatic", CH_like: "CH-like", artifact: "Artifact", unresolved: "Unresolved" };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------------- theme ---------------- */
+const root = document.documentElement;
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+const saved = storeGet("origovar-theme"); if (saved) root.setAttribute("data-theme", saved);
+$("#theme").onclick = () => {
+  const dark = root.getAttribute("data-theme") ? root.getAttribute("data-theme") === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const t = dark ? "light" : "dark"; root.setAttribute("data-theme", t); storeSet("origovar-theme", t); redrawAll();
+};
+
+/* ---------------- tooltip ---------------- */
+const tip = $("#tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8); tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+
+/* ---------------- case data ---------------- */
+const CASES = Object.fromEntries(D.cases.map(c => [c.id, c]));
+function caseInfo(id) {
+  if (id === "cohort") {
+    const m = D.cohort.overview.median_per_case, tot = m.n_calls;
+    return { id, label: "Leukemia cohort, median genome", kind: "cohort", truth: false,
+      shares: { germline: m.n_germline / tot, somatic: m.n_somatic / tot, CH_like: 0, artifact: m.n_artifact / tot, unresolved: m.n_discovery / tot },
+      counts: { germline: m.n_germline, somatic: m.n_somatic, CH_like: 0, artifact: m.n_artifact, unresolved: m.n_discovery }, total: tot };
+  }
+  const c = CASES[id], k = c.classes, pred = { germline: k.germline.pred, somatic: k.somatic.pred, artifact: k.artifact.pred };
+  const tot = pred.germline + pred.somatic + pred.artifact;
+  const shares = { germline: pred.germline / tot, somatic: pred.somatic / tot, CH_like: 0, artifact: pred.artifact / tot, unresolved: 0 };
+  const som = D.somatic.find(r => r.truth_set === c.truth_set && r.purity === c.tf && r.method === "full");
+  return { id, kind: c.truth_set, truth: true, c, shares, counts: { ...pred, CH_like: 0 }, total: tot, som,
+    label: (c.truth_set === "seqc2" ? "SEQC2 mixture, " : "Spike-in genomes, ") + Math.round(c.tf * 100) + "% tumor" + (c.truth_set === "spike" ? " (mean of 3)" : "") };
+}
+
+/* ---------------- stage ---------------- */
+const flow = $("#flow");
+const N = [
+  { id: "wgs", col: 0, x: 22, y: 64, w: 158, h: 92, t: "Blood WGS", s: ["one sample,", "no matched normal"] },
+  { id: "ctrl", col: 0, x: 22, y: 190, w: 158, h: 74, t: "98 controls", s: ["background only,", "never a normal"] },
+  { id: "call", col: 1, x: 222, y: 64, w: 140, h: 200, t: "Callers", s: ["FreeBayes 1.3.6", "SNV · indel", "", "Manta 1.6", "structural variants"] },
+  { id: "va", col: 2, x: 404, y: 40, w: 160, h: 66, t: "View A", s: ["allele evidence"] },
+  { id: "vb", col: 2, x: 404, y: 124, w: 160, h: 66, t: "View B", s: ["reads · controls"] },
+  { id: "ctx", col: 2, x: 404, y: 208, w: 160, h: 66, t: "Context", s: ["tumor fraction"] },
+  { id: "lf", col: 3, x: 606, y: 40, w: 180, h: 116, t: "13 labelling functions", s: ["vote or abstain"] },
+  { id: "lm", col: 3, x: 606, y: 178, w: 180, h: 96, t: "Label model", s: ["EM · no truth labels", "→ weak labels"] },
+  { id: "em", col: 4, x: 816, y: 40, w: 160, h: 234, t: "End model", s: ["TabM-style ensemble", "8 members · 2×256"] },
+  { id: "cp", col: 5, x: 1012, y: 104, w: 122, h: 108, t: "Conformal", s: ["α = 0.1", "1 class → resolved"] },
+];
+const BINS = ["germline", "somatic", "CH_like", "artifact", "unresolved"];
+const BX = 1150, BW = 152, BH = 54, BY0 = 22, BG = 8;
+const COLS = ["INPUT", "CALL", "EVIDENCE", "WEAK SUPERVISION", "MODEL", "SETS", "ORIGIN"];
+const COLX = [22, 222, 404, 606, 816, 1012, 1150];
+const wires = [["wgs", "call"], ["ctrl", "vb"], ["call", "va"], ["call", "vb"], ["call", "ctx"], ["va", "lf"], ["vb", "em"], ["ctx", "lf"], ["lf", "lm"], ["lm", "em"], ["va", "em"], ["em", "cp"]];
+const byId = Object.fromEntries(N.map(n => [n.id, n]));
+const cx = n => n.x + n.w / 2, cy = n => n.y + n.h / 2;
+let binEls = {}, wireEls = {}, lfTicks = [], members = [];
+
+function buildStage() {
+  flow.querySelectorAll(":scope > :not(title)").forEach(e => e.remove());
+  COLS.forEach((c, i) => S("text", { x: COLX[i], y: 22, class: "colhead" }, flow).textContent = (i + 1) + "  " + c);
+  const gw = S("g", {}, flow);
+  wires.forEach(([a, b]) => {
+    const A = byId[a], B = byId[b];
+    const x1 = A.x + A.w, y1 = cy(A), x2 = B.x, y2 = cy(B), mx = (x1 + x2) / 2;
+    let d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+    if (a === "va" && b === "em") d = `M${A.x + A.w},${A.y + 14} C${A.x + A.w + 40},${A.y + 14} ${A.x + A.w + 20},${A.y - 9} ${A.x + A.w + 120},${A.y - 9} L${B.x - 30},${A.y - 9} C${B.x - 10},${A.y - 9} ${B.x - 14},${B.y + 22} ${B.x},${B.y + 22}`;
+    if (a === "vb" && b === "em") d = `M${x1},${y1} C${x1 + 30},${y1} ${x1 + 30},${300} ${x1 + 80},${300} L${B.x - 30},300 C${B.x - 8},300 ${B.x - 14},${B.y + B.h - 24} ${B.x},${B.y + B.h - 24}`;
+    if (a === "ctx" && b === "lf") d = `M${x1},${y1} C${mx},${y1} ${mx},${B.y + B.h - 20} ${x2},${B.y + B.h - 20}`;
+    if (a === "lf" && b === "lm") d = `M${cx(A)},${A.y + A.h} L${cx(B)},${B.y}`;
+    wireEls[a + ">" + b] = S("path", { d, class: "wire" }, gw);
+  });
+  S("text", { x: 590, y: 316, class: "s", style: "font-size:11px;fill:var(--muted)" }, flow).textContent = "all features also reach the end model";
+  N.forEach((n, i) => {
+    const g = S("g", { class: "node", tabindex: 0, role: "button", "aria-label": "Open step: " + n.t, "data-id": n.id }, flow);
+    S("rect", { class: "box", x: n.x, y: n.y, width: n.w, height: n.h, rx: 12 }, g);
+    S("text", { x: n.x + 14, y: n.y + 24, class: "t" }, g).textContent = n.t;
+    n.s.forEach((s, j) => S("text", { x: n.x + 14, y: n.y + 42 + j * 15, class: "s" }, g).textContent = s);
+    if (n.id === "lf") { lfTicks = []; for (let k = 0; k < 13; k++) lfTicks.push(S("rect", { class: "tick", x: n.x + 14 + k * 11, y: n.y + 66, width: 8, height: 30, rx: 2, fill: "var(--hair)" }, g)); }
+    if (n.id === "em") {
+      members = [];
+      for (let k = 0; k < 8; k++) { const r = k < 4 ? 0 : 1, c = k % 4; members.push(S("circle", { cx: n.x + 30 + c * 33, cy: n.y + 104 + r * 36, r: 12, fill: "none", stroke: "var(--stage-line)", "stroke-width": 1.4 }, g)); }
+      S("text", { x: n.x + 14, y: n.y + 176, class: "s" }, g).textContent = "GCE loss · masked";
+      S("text", { x: n.x + 14, y: n.y + 191, class: "s" }, g).textContent = "reconstruction ·";
+      S("text", { x: n.x + 14, y: n.y + 206, class: "s" }, g).textContent = "temperature scaling";
+    }
+    if (n.id === "ctx") n.tfText = S("text", { x: n.x + n.w - 14, y: n.y + 24, class: "k", "text-anchor": "end" }, g);
+    if (n.id === "wgs") n.caseText = S("text", { x: n.x + 14, y: n.y + 80, class: "k" }, g);
+    g.addEventListener("click", () => openModal(n.id));
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openModal(n.id); } });
+  });
+  binEls = {};
+  BINS.forEach((b, i) => {
+    const y = BY0 + 12 + i * (BH + BG);
+    const g = S("g", { class: "bin node", tabindex: 0, role: "button", "aria-label": "Open output: " + CNAME[b], "data-id": "out" }, flow);
+    S("rect", { class: "box", x: BX, y, width: BW, height: BH, rx: 10 }, g);
+    S("rect", { x: BX, y, width: 5, height: BH, rx: 2, fill: `var(${CLS[b]})` }, g);
+    S("text", { x: BX + 16, y: y + 21, class: "t", style: "font-size:13.5px" }, g).textContent = CNAME[b];
+    const cnt = S("text", { x: BX + BW - 10, y: y + 21, class: "cnt", "text-anchor": "end" }, g);
+    S("rect", { x: BX + 16, y: y + 32, width: BW - 28, height: 7, rx: 3.5, fill: "var(--hair2)" }, g);
+    const fill = S("rect", { class: "fill", x: BX + 16, y: y + 32, width: 0, height: 7, rx: 3.5, fill: `var(${CLS[b]})` }, g);
+    const ok = S("rect", { x: BX + 16, y: y + 32, width: 0, height: 7, rx: 3.5, fill: "none", stroke: "var(--ink)", "stroke-width": 1, "stroke-dasharray": "2 2", opacity: 0 }, g);
+    const note = S("text", { x: BX + 16, y: y + 50, class: "s", style: "font-size:10.5px" }, g);
+    binEls[b] = { g, y, cnt, fill, ok, note, n: 0 };
+    g.addEventListener("click", () => openModal("out")); g.addEventListener("keydown", e => { if (e.key === "Enter") openModal("out"); });
+    const W = wireEls["cp>" + b] = S("path", { d: `M1134,158 C1146,158 1140,${y + BH / 2} ${BX},${y + BH / 2}`, class: "wire" }, gw);
+  });
+  // truth lane
+  const ty = 360;
+  S("rect", { x: 22, y: ty, width: 1280, height: 140, rx: 14, fill: "var(--paper)", stroke: "var(--hair)" }, flow);
+  S("text", { x: 42, y: ty + 28, class: "colhead" }, flow).textContent = "TRUTH CHECK  ·  truth genomes are never used for training";
+  flow.truthG = S("g", {}, flow);
+  dotsLayer = S("g", {}, flow);
+  setCaseLabels(); drawTruth(false);
+}
+let dotsLayer;
+
+function setCaseLabels() {
+  const ci = caseInfo($("#case").value);
+  byId.wgs.caseText.textContent = ci.kind === "cohort" ? "COHORT · AGGREGATE" : (ci.kind === "seqc2" ? "SEQC2 · " : "SPIKE-IN · ") + Math.round(ci.c.tf * 100) + "%";
+  byId.ctx.tfText.textContent = "";
+}
+
+function drawTruth(done) {
+  const g = flow.truthG; g.innerHTML = ""; const ci = caseInfo($("#case").value), ty = 360;
+  if (!done) { S("text", { x: 42, y: ty + 70, class: "s", style: "font-size:13px" }, g).textContent = ci.truth ? "Run the genome to compare every class with the truth." : "The cohort has no truth set. After the run, this lane shows how the predicted classes look."; return; }
+  if (!ci.truth) {
+    const P = D.cohort.profiles, items = [["germline", "seen in controls", "frac_seen_in_controls"], ["somatic", "in difficult regions", "frac_difficult_or_segdup"], ["artifact", "seen in controls", "frac_seen_in_controls"]];
+    items.forEach(([cl, lab, key], i) => {
+      const r = P.find(p => p.pred === cl), x = 42 + i * 420, y = ty + 52;
+      S("text", { x, y, class: "t", style: `font-size:14px;fill:var(${CLS[cl]})` }, g).textContent = `${CNAME[cl]}: ${pct(r[key])} ${lab}`;
+      S("text", { x, y: y + 20, class: "s" }, g).textContent = `Ti/Tv ${f2(r.ti_tv)} · median VAF ${f2(r.median_vaf)} · population AF ≥ 1%: ${pct(r.frac_population_af_ge_1pct)}`;
+      S("rect", { x, y: y + 34, width: 360, height: 10, rx: 5, fill: "var(--hair2)" }, g);
+      S("rect", { x, y: y + 34, width: 360 * r[key], height: 10, rx: 5, fill: `var(${CLS[cl]})` }, g);
+    });
+    S("text", { x: 42, y: ty + 126, class: "s" }, g).textContent = "Predicted somatic variants are mostly in difficult regions with Ti/Tv 0.60: in tumor-only WGS this class is dominated by mapping artifacts and private germline variants.";
+    return;
+  }
+  const k = ci.c.classes, sp = ci.som.precision, sr = ci.som.recall;
+  const cols = [["germline", k.germline], ["artifact", k.artifact], ["somatic", { pred: k.somatic.pred, precision: sp, recall: sr, f1: sp + sr ? 2 * sp * sr / (sp + sr) : 0 }]];
+  cols.forEach(([cl, q], i) => {
+    const x = 42 + i * 420, y = ty + 50, w = 360;
+    S("text", { x, y, class: "t", style: `font-size:14px;fill:var(${CLS[cl]})` }, g).textContent = `${CNAME[cl]} calls: ${big(q.pred)}`;
+    S("text", { x: x + w, y, class: "k", "text-anchor": "end" }, g).textContent = `F1 ${f3(q.f1)}`;
+    S("rect", { x, y: y + 10, width: w, height: 14, rx: 4, fill: "var(--hair2)" }, g);
+    const bar = S("rect", { x, y: y + 10, width: 0, height: 14, rx: 4, fill: `var(${CLS[cl]})` }, g);
+    requestAnimationFrame(() => { bar.style.transition = "width .9s"; bar.setAttribute("width", w * q.precision); });
+    S("text", { x, y: y + 42, class: "s" }, g).textContent = `${pct(q.precision)} correct (precision) · recall ${pct(q.recall)}${cl === "somatic" ? " of the truth set" : ""}`;
+    if (cl === "somatic") S("text", { x, y: y + 58, class: "s" }, g).textContent = `wrong calls: ${big(ci.c.somatic_fp.fp_germline)} germline, ${big(ci.c.somatic_fp.fp_artifact)} artifact`;
+  });
+}
+
+/* particles */
+let running = false, raf = 0, parts = [], spawned = 0, t0 = 0, last = 0, phaseIdx = -1, logTimer = [];
+const TOTAL = 140;
+function routeFor(cls) {
+  const ev = ["va", "vb", "ctx"][Math.floor(Math.random() * 3)];
+  const pts = [[cx(byId.wgs), cy(byId.wgs)], [cx(byId.call), cy(byId.call) + (Math.random() - .5) * 120], [cx(byId[ev]), cy(byId[ev])],
+    [cx(byId.lf), cy(byId.lf) + 10], [cx(byId.lm), cy(byId.lm)], [cx(byId.em), cy(byId.em) + (Math.random() - .5) * 120], [cx(byId.cp), cy(byId.cp)]];
+  const b = binEls[cls]; pts.push([BX + 30 + Math.random() * 90, b.y + BH / 2]);
+  return pts;
+}
+function sampleClass(sh) { let r = Math.random(), a = 0; for (const k of BINS) { a += sh[k]; if (r <= a) return k; } return "artifact"; }
+function lerp(p, t) { // smooth along polyline with ease per segment
+  const n = p.length - 1, f = Math.min(t * n, n - 1e-6), i = Math.floor(f), u = f - i, e = u * u * (3 - 2 * u);
+  return [p[i][0] + (p[i + 1][0] - p[i][0]) * e, p[i][1] + (p[i + 1][1] - p[i][1]) * e, i];
+}
+function speed() { return +$("#speed").value; }
+function resetStage() {
+  cancelAnimationFrame(raf); running = false; logTimer.forEach(clearTimeout); logTimer = [];
+  parts.forEach(p => p.el.remove()); parts = []; spawned = 0; phaseIdx = -1;
+  BINS.forEach(b => { const e = binEls[b]; e.n = 0; e.fill.setAttribute("width", 0); e.cnt.textContent = ""; e.note.textContent = ""; });
+  lfTicks.forEach(t => t.setAttribute("fill", "var(--hair)")); members.forEach(m => m.setAttribute("stroke", "var(--stage-line)"));
+  $$(".node").forEach(n => n.classList.remove("active")); Object.values(wireEls).forEach(w => w.classList.remove("lit"));
+  setCaseLabels(); drawTruth(false); setReadout(null);
+}
+function run() {
+  resetStage(); running = true; $("#logst").textContent = "running"; $("#log").innerHTML = ""; $("#runlog").open = true;
+  const ci = caseInfo($("#case").value); scheduleLog(ci);
+  t0 = performance.now(); last = t0;
+  const step = now => {
+    const dt = (now - last) * speed(); last = now;
+    const el = (now - t0) * speed();
+    if (spawned < TOTAL && el > spawned * 38) { const cls = sampleClass(ci.shares); const p = { cls, pts: routeFor(cls), t: 0, dur: 4200 + Math.random() * 900, el: S("circle", { r: 4.2, class: "dot", fill: "var(--neutral)", opacity: .95 }, dotsLayer) }; parts.push(p); spawned++; }
+    for (const p of parts) {
+      if (p.done) continue; p.t += dt / p.dur;
+      const [x, y, seg] = lerp(p.pts, Math.min(p.t, 1));
+      p.el.setAttribute("cx", x); p.el.setAttribute("cy", y);
+      lightNode(seg);
+      if (seg >= 5 && !p.col) { p.col = 1; p.el.setAttribute("fill", `var(${CLS[p.cls === "unresolved" ? (Math.random() < .5 ? "germline" : "somatic") : p.cls]})`); }
+      if (seg >= 6 && p.col === 1) { p.col = 2; p.el.setAttribute("fill", `var(${CLS[p.cls]})`); if (p.cls === "unresolved") p.el.setAttribute("r", 5); }
+      if (p.t >= 1) { p.done = 1; arrive(p, ci); }
+    }
+    if (parts.length === TOTAL && parts.every(p => p.done)) { finish(ci); return; }
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+const SEGNODE = ["wgs", "call", "va", "lf", "lm", "em", "cp"];
+function lightNode(seg) {
+  if (seg <= phaseIdx) return; phaseIdx = seg;
+  const id = SEGNODE[seg]; $$(".node").forEach(n => n.classList.toggle("active", n.dataset.id === id || (seg === 2 && ["va", "vb", "ctx"].includes(n.dataset.id))));
+  Object.entries(wireEls).forEach(([k, w]) => { const a = k.split(">")[0]; if ([SEGNODE[seg], ...(seg === 2 ? ["va", "vb", "ctx"] : [])].includes(a) || (seg === 0 && a === "ctrl")) w.classList.add("lit"); });
+  if (seg === 2) { const ci = caseInfo($("#case").value); byId.ctx.tfText.textContent = ci.truth && ci.c.tf_est ? "TF " + f2(ci.c.tf_est) : (ci.kind === "spike" ? "NOT IDENT." : "1 OF 23"); }
+  if (seg === 3) lfTicks.forEach((t, i) => { const lf = D.lfs[i], c = lf.votes_for ? `var(${CLS[lf.votes_for]})` : "var(--hair)"; setTimeout(() => t.setAttribute("fill", c), i * 70 / speed()); });
+  if (seg === 5) members.forEach((m, i) => setTimeout(() => m.setAttribute("stroke", "var(--gold)"), i * 60 / speed()));
+}
+function arrive(p, ci) {
+  const b = binEls[p.cls]; b.n++; p.el.setAttribute("opacity", .35);
+  const max = Math.max(...BINS.map(k => binEls[k].n)); BINS.forEach(k => binEls[k].fill.setAttribute("width", (BW - 28) * binEls[k].n / Math.max(max, 1)));
+  b.cnt.textContent = pct(ci.shares[p.cls]);
+}
+function finish(ci) {
+  running = false; $("#logst").textContent = "done";
+  $$(".node").forEach(n => n.classList.remove("active"));
+  BINS.forEach(k => { const e = binEls[k]; e.cnt.textContent = ci.shares[k] > 0 ? pct(ci.shares[k]) : (k === "unresolved" && ci.truth ? "–" : "0"); e.fill.setAttribute("width", (BW - 28) * Math.sqrt(ci.shares[k])); });
+  BINS.forEach(k => { const e = binEls[k];
+    if (k === "CH_like") e.note.textContent = "no CH-like weak label";
+    else if (k === "unresolved") e.note.textContent = ci.truth ? "shown for the cohort" : big(ci.counts.unresolved) + " calls";
+    else if (ci.truth) e.note.textContent = pct(k === "somatic" ? ci.som.precision : ci.c.classes[k].precision) + " correct";
+    else e.note.textContent = big(ci.counts[k]) + " calls";
+  });
+  drawTruth(true); setReadout(ci);
+}
+function finishNow() { const ci = caseInfo($("#case").value); cancelAnimationFrame(raf); logTimer.forEach(clearTimeout); parts.forEach(p => p.el.remove()); parts = []; $("#log").innerHTML = ""; logLines(ci).forEach(l => addLog(l)); finish(ci); }
+
+/* readout */
+function setReadout(ci) {
+  if (!ci) { $("#ro-kind").textContent = "Readout"; $("#ro-title").textContent = "Press Run"; $("#ro-body").innerHTML = '<p class="muted" style="font-size:.9rem">Pick a genome in the bar above and press <b>Run</b>. Variants flow through the chain and collect in the output bins. On truth genomes, each bin then shows how many of its calls were correct; the unresolved layer is shown for the cohort.</p>'; return; }
+  $("#ro-kind").textContent = ci.truth ? "Truth genome" : "Cohort · aggregate"; $("#ro-title").textContent = ci.label;
+  const M = (l, v, n, c) => `<div class="metric"><span class="l">${l}</span><span class="v" style="${c ? "color:var(" + c + ")" : ""}">${v}</span>${n ? `<span class="n">${n}</span>` : ""}</div>`;
+  let h = "";
+  if (ci.truth) {
+    const c = ci.c;
+    h += M("Germline F1", f3(c.classes.germline.f1), `precision ${f3(c.classes.germline.precision)} · recall ${f3(c.classes.germline.recall)}`, "--germ");
+    h += M("Artifact F1", f3(c.classes.artifact.f1), null, "--art");
+    h += M("Somatic precision / recall", `${f2(ci.som.precision)} / ${f2(ci.som.recall)}`, "against the truth somatic set", "--soma");
+    h += M("Tumor fraction", c.truth_set === "seqc2" ? `${f2(c.tf_est)} <span class="muted" style="font-size:.8rem">true ${c.tf}</span>` : "none", c.truth_set === "seqc2" ? `${pct(c.imbalanced)} of genome imbalanced` : "normal genome: no imbalance, so no false tumor fraction", "--unres");
+    h += M("Conformal coverage", `${f2(c.coverage.germline)} · ${f2(c.coverage.somatic)}`, "germline · somatic, target 0.90", "--unres");
+    const to = c.filters["Mutect2 TO"], og = c.filters["Mutect2 TO - ours germline"], tn = c.filters["Mutect2 TN (paired reference)"];
+    h += M("Mutect2 TO → with OrigoVar filter", `${f2(to.F1)} → ${f2(og.F1)}`, `somatic F1 · precision ${f2(to.P)} → ${f2(og.P)} · paired tumor/normal F1 ${f2(tn.F1)}`);
+    const pr = pget(c.truth_set, c.tf, "private", "full");
+    if (pr) h += M("Private germline recovered", pct(pr.germline_recall), c.tf <= 0.3 ? "in no database and no control; a panel of normals recovers 0%" : "outside the intended range (≥ 40% tumor)", "--germ");
+  } else {
+    const o = D.cohort.overview;
+    h += M("Calls per genome (median)", big(o.median_per_case.n_calls), `${o.n_cases} cases · ${big(o.total_calls)} calls in total`);
+    h += M("Germline · somatic · artifact", `${big(o.median_per_case.n_germline)} · ${big(o.median_per_case.n_somatic)} · ${big(o.median_per_case.n_artifact)}`, "median per genome");
+    h += M("Unresolved (QUAL ≥ 20)", big(o.n_unresolved_qual20), "all cases together; 51% at VAF 0.35–0.65", "--unres");
+    h += M("Tumor fraction identifiable", "1 of 23", "the other 22 had no large copy-number imbalance");
+  }
+  $("#ro-body").innerHTML = h + `<p class="muted" style="font-size:.76rem;margin:4px 0 0">Dots sample the measured class shares; numbers are exact aggregates.</p>`;
+}
+
+/* run log */
+function logLines(ci) {
+  const L = [];
+  if (ci.truth) {
+    const c = ci.c, k = c.classes, tot = ci.total;
+    L.push(["", `input  ${ci.label}`]);
+    L.push(["", `call   FreeBayes 1.3.6 (3-Mb regions) + Manta 1.6 → ${big(tot)} scored calls`]);
+    L.push(["", `views  View A (allele) · View B (reads, 98 controls) · context`]);
+    L.push(["hl", c.truth_set === "seqc2" ? `context ${pct(c.imbalanced)} of genome imbalanced → tumor fraction ${f2(c.tf_est)} (true ${c.tf})` : `context no imbalanced segment → tumor fraction not identifiable (correct: normal genome)`]);
+    L.push(["", `lfs    13 labelling functions vote; 2 never fire (very low VAF, predisposition pathogenic)`]);
+    L.push(["", `label  EM label model, 31 iterations, no truth labels`]);
+    L.push(["", `model  8-member ensemble · GCE q=0.7 · masked reconstruction · temperature scaling`]);
+    L.push(["", `sets   conformal α=0.1 → coverage germline ${f2(c.coverage.germline)}, somatic ${f2(c.coverage.somatic)} (target 0.90)`]);
+    L.push(["ok", `truth  germline F1 ${f3(k.germline.f1)} · artifact F1 ${f3(k.artifact.f1)}`]);
+    L.push(["warn", `truth  somatic precision ${f3(ci.som.precision)} — ${big(c.somatic_fp.fp_germline)} of the wrong somatic calls are private germline variants`]);
+    L.push(["ok", `filter Mutect2 tumor-only F1 ${f2(c.filters["Mutect2 TO"].F1)} → ${f2(c.filters["Mutect2 TO - ours germline"].F1)} after removing OrigoVar germline calls`]);
+    const pr = pget(c.truth_set, c.tf, "private", "full"); if (pr) L.push([c.tf <= 0.3 ? "ok" : "warn", `rarity private germline variants recovered: ${pct(pr.germline_recall)}${c.tf <= 0.3 ? "" : " (outside the intended range: ≥ 40% tumor)"}`]);
+  } else {
+    const o = D.cohort.overview, m = o.median_per_case;
+    L.push(["", `input  23 pediatric leukemia genomes (aggregate; no individual data shown)`]);
+    L.push(["", `call   ${big(o.total_calls)} calls in total, median ${big(m.n_calls)} per genome`]);
+    L.push(["hl", `context tumor fraction identifiable in 1 of 23 genomes; others averaged over 0.2–0.9`]);
+    L.push(["", `lfs    weak labels: 76.7% artifact, 22.7% germline, 0.6% somatic, 0 CH-like`]);
+    L.push(["", `model  agreement with weak labels on held-out patients: macro-F1 0.924 ± 0.011`]);
+    L.push(["", `sets   median ${big(m.n_discovery)} unresolved calls per genome`]);
+    L.push(["warn", `note   predicted somatic: 93% in difficult regions, Ti/Tv 0.60 → not a mutation burden`]);
+  }
+  return L;
+}
+function addLog([cls, txt]) { const d = H("div"); d.innerHTML = `<span class="ts">${new Date().toTimeString().slice(0, 8)}</span><span class="${cls}">${txt}</span>`; const lg = $("#log"); lg.appendChild(d); lg.scrollTop = lg.scrollHeight; }
+function scheduleLog(ci) { const L = logLines(ci); L.forEach((l, i) => logTimer.push(setTimeout(() => addLog(l), (i * 620) / speed()))); }
+
+/* ---------------- modal ---------------- */
+const STEP = {
+  wgs: { eb: "Step 1 · input", t: "One blood genome, no normal", what: `<p>The input is one whole genome from blood or PBMC DNA of a child with leukemia. There is no matched normal sample: blood and bone marrow can contain leukemic cells, so they are not a clean normal.</p><p>For testing, the same input slot takes public <b>SEQC2</b> tumor/normal mixtures (10–80% tumor) and <b>spike-in genomes</b> (synthetic somatic mutations added to held-out control genomes).</p>`,
+    nums: () => `<dl class="kv"><dt>Cohort</dt><dd>23 case genomes (8 exome-like samples removed)</dd><dt>Median depth</dt><dd>35× at called variants</dd><dt>SEQC2</dt><dd>HCC1395 / HCC1395BL, SRR7890824 / SRR7890827, downsampled to 35×</dd><dt>Spike-ins</dt><dd>~2,600 mutations per genome, 30/60/90% tumor</dd></dl>`, code: `<ul><li><code>workflow/Snakefile</code> — sample sheets and calling rules</li><li><code>benchmark/seqc2/build_seqc2_mixtures.sh</code> — rebuilds the SEQC2 mixtures from public data</li><li><code>scripts/bamsurgeon_spike.sh</code> — spike-in genomes</li></ul>` },
+  ctrl: { eb: "Step 1 · background", t: "98 unrelated controls", what: `<p>Non-cancer genomes from the same center are summarized into background features: how many controls carry a variant, and its VAF, depth and quality there. Recurrent artifacts and common local variation show up here.</p><p>The controls are <b>never</b> used as matched normals and their variants are never training rows.</p>`, nums: () => `<dl class="kv"><dt>Controls</dt><dd>98 background genomes</dd><dt>Held out</dt><dd>4 genomes, used only to build spike-in truth</dd><dt>As a filter</dt><dd>“seen in any control” = a cohort panel of normals</dd></dl>`, code: `<ul><li><code>sgp/background.py</code></li></ul>` },
+  call: { eb: "Step 2 · calling", t: "FreeBayes and Manta", what: `<p>FreeBayes calls SNVs and indels in 3-Mb regions; each alternate allele becomes one row. Manta calls structural variants; every small variant gets the distance to the nearest breakpoint.</p>`, nums: () => `<dl class="kv"><dt>Calls in the cohort</dt><dd>${D.cohort.overview.total_calls.toLocaleString("en-US")}</dd><dt>Median per genome</dt><dd>${big(D.cohort.overview.median_per_case.n_calls)}</dd></dl>`, code: `<ul><li><code>sgp/vcf.py</code>, <code>sgp/features.py</code></li></ul>` },
+  va: { eb: "Step 3 · evidence", t: "View A — allele evidence", what: `<p>VAF, depth, alternate reads, quality, distance of the VAF from 0.5 and 1.0, gnomAD frequency, ClinVar, gene sets (leukemia drivers, predisposition, CH genes) and distance to structural variants. The labelling functions read these.</p>`, nums: () => `<p class="muted">Feature list: Supplementary Methods S2–S5.</p>`, code: `<ul><li><code>sgp/features.py</code>, <code>sgp/annot.py</code></li></ul>` },
+  vb: { eb: "Step 3 · evidence", t: "View B — reads and controls", what: `<p>Read-level evidence (base and mapping quality, strand and position balance, sequence context), the control background, and membership of segmental duplications, the ENCODE blacklist and GIAB difficult regions.</p><p>View B holds none of the inputs of the labelling functions, so a model trained on View B alone tests whether the weak labels can be learned from independent evidence.</p>`, nums: () => { const v = D.cv.find(r => r.spec === "view_B_only" && r.reference === "vs_label_model"); return `<dl class="kv"><dt>View B only, agreement</dt><dd>macro-F1 ${f3(v.macro_f1_mean)}</dd><dt>Low-VAF recall</dt><dd>11% at VAF 0.05–0.1 (full model: 0%)</dd></dl>`; }, code: `<ul><li><code>sgp/features.py</code>, <code>sgp/background.py</code></li></ul>` },
+  ctx: { eb: "Step 3 · evidence", t: "Context — tumor fraction", what: `<p>The expected VAF of a somatic variant depends on how much of the sample is leukemia. OrigoVar estimates this from allelic imbalance at heterozygous sites with a beta-binomial model, in easy regions. A fraction is reported only when at least 20 Mb of the genome is imbalanced; otherwise it is “not identifiable” and likelihoods are averaged over 0.2–0.9.</p>`, nums: () => `<dl class="kv">${D.seqc2_tf.map(r => `<dt>SEQC2 true ${r.true_tumor_fraction}</dt><dd>estimate ${f2(r.tumor_fraction_used)} · ${pct(r.fraction_genome_imbalanced)} imbalanced</dd>`).join("")}</dl>`, code: `<ul><li><code>sgp/context.py</code></li></ul>` },
+  lf: { eb: "Step 4 · weak supervision", t: "13 labelling functions", what: `<p>Each function is a simple expert rule that votes for one class or abstains. Artifact rules: low support, low quality. Germline rules: heterozygous or homozygous VAF, population frequency, context. Somatic rules: private low-VAF, private driver-gene variant, near a structural variant, context. One CH-like rule; one predisposition rule.</p>`, nums: () => `<table class="data"><tr><th>Function</th><th>Votes for</th><th>Coverage</th></tr>${D.lfs.map(l => `<tr><td>${l.labeling_function.replace("lf_", "")}</td><td style="color:var(${CLS[l.votes_for] || "--muted"})">${l.votes_for ? CNAME[l.votes_for] : "never fired"}</td><td>${(100 * l.coverage).toFixed(l.coverage < 1e-3 ? 4 : 2)}%</td></tr>`).join("")}</table>`, code: `<ul><li><code>sgp/labels.py</code></li></ul>` },
+  lm: { eb: "Step 4 · weak supervision", t: "Label model", what: `<p>A data-programming label model, fitted by expectation–maximization without truth labels, learns how reliable each rule is and turns the votes into a probabilistic weak label. Variants with a posterior below 0.6 are not used for training but are still predicted.</p>`, nums: () => `<dl class="kv">${D.weak.map(w => `<dt>${CNAME[w.class]}</dt><dd>${pct(w.share_of_labelled_rows)} of labelled rows</dd>`).join("")}</dl>`, code: `<ul><li><code>sgp/labelmodel.py</code></li></ul>` },
+  em: { eb: "Step 5 · model", t: "End model", what: `<p>A TabM-style ensemble MLP: two hidden layers of 256 units (ReLU, dropout 0.15). Eight members share the weights and each has its own scaling vectors and biases. Trained with generalized cross-entropy (q = 0.7) plus masked-feature reconstruction, then temperature scaling. Written in NumPy: no GPU needed.</p><p><b>Training data:</b> 18 cases, 1,620,000 rows (540,000 each germline, somatic, artifact), 5 cases for early stopping. No control and no truth genome is used for training.</p>`, nums: () => `<table class="data"><tr><th>Model</th><th>Agreement (macro-F1)</th></tr>${D.cv.filter(r => r.reference === "vs_label_model").sort((a, b) => b.macro_f1_mean - a.macro_f1_mean).map(r => `<tr><td>${MN[r.spec]}</td><td>${f3(r.macro_f1_mean)} ± ${f3(r.macro_f1_std)}</td></tr>`).join("")}</table><p class="muted" style="margin-top:8px">Agreement, not accuracy — see link II below.</p>`, code: `<ul><li><code>sgp/nn.py</code> — ensemble, GCE, reconstruction</li><li><code>sgp/train.py</code> — sampling, splits, calibration</li></ul>` },
+  cp: { eb: "Step 6 · uncertainty", t: "Conformal prediction", what: `<p>Split conformal prediction with two classes (germline; somatic including CH-like), α = 0.1, calibrated on one held-out spiked control. A variant whose set holds exactly one class is resolved; a set with both or neither puts it in the unresolved layer.</p>`, nums: () => `<table class="data"><tr><th>Truth genome</th><th>Germline coverage</th><th>Somatic coverage</th></tr>${D.cases.map(c => `<tr><td>${c.truth_set === "seqc2" ? "SEQC2" : "Spike-in"} ${Math.round(c.tf * 100)}%</td><td>${f2(c.coverage.germline)}</td><td>${f2(c.coverage.somatic)}</td></tr>`).join("")}</table><p class="muted" style="margin-top:8px">Target 0.90. Coverage holds on the spike-in genomes (our own cohort) but not on SEQC2.</p>`, code: `<ul><li><code>sgp/conformal.py</code></li></ul>` },
+  out: { eb: "Step 7 · origin", t: "Five outputs", what: `<p>Every call leaves with class probabilities, a conformal set and the sample context. Germline and artifact calls are accurate. The somatic class is not accurate on its own, but removing germline calls from a tumor-only caller works well at low tumor fraction. CH-like variants are below the detection limit of 35× WGS. Unresolved variants form a candidate pool for review.</p>`, nums: () => `<p>Open the results chain below for the full numbers.</p>`, code: `<ul><li><code>sgp/benchmark.py</code>, <code>sgp/analysis.py</code></li></ul>` },
+};
+const ORDER = ["wgs", "ctrl", "call", "va", "vb", "ctx", "lf", "lm", "em", "cp", "out"];
+const MN = { full: "OrigoVar", no_recon: "No reconstruction", no_context: "No context", view_B_only: "View B only", hgb_full: "Gradient boosting", hgb_view_B: "Gradient boosting, View B", logistic_full: "Logistic regression", label_model: "Label model", manuscript_rules_v2: "Rules v2", population_filter: "Population filter", mutect2_to: "Mutect2 tumor-only", mutect2_tn: "Mutect2 tumor/normal" };
+let curStep = null, lastFocus = null;
+function openModal(id, tab = 0) {
+  curStep = id; const s = STEP[id]; if (!s) return; lastFocus = lastFocus || document.activeElement;
+  $("#m-eyebrow").textContent = s.eb; $("#m-title").textContent = s.t;
+  const tabs = [["What it does", () => s.what], ["Numbers", s.nums], ["In the code", () => s.code]];
+  const nav = $("#m-tabs"); nav.innerHTML = "";
+  tabs.forEach(([lab, fn], i) => { const b = H("button", { role: "tab", "aria-selected": i === tab }, lab); b.onclick = () => { $$("#m-tabs button").forEach(x => x.setAttribute("aria-selected", x === b)); $("#m-body").innerHTML = fn(); }; nav.appendChild(b); });
+  $("#m-body").innerHTML = tabs[tab][1](); $("#modal").hidden = false; $("#m-x").focus();
+}
+function closeModal() { $("#modal").hidden = true; if (lastFocus) lastFocus.focus(); lastFocus = null; }
+$("#m-x").onclick = closeModal; $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+$("#m-next").onclick = () => openModal(ORDER[(ORDER.indexOf(curStep) + 1) % ORDER.length]);
+
+/* ---------------- registry ---------------- */
+const REG = [
+  ["FreeBayes", "1.3.6", "Calling", "Tool", "Haplotype-based caller for SNVs and indels; run in 3-Mb regions.", "https://github.com/freebayes/freebayes"],
+  ["Manta", "1.6", "Calling", "Tool", "Structural-variant caller; breakpoints give the distance feature.", "https://github.com/Illumina/manta"],
+  ["samtools / bcftools", "1.24", "Calling", "Tool", "Alignment and VCF handling, subsampling of SEQC2 mixtures.", "https://www.htslib.org/"],
+  ["GATK Mutect2", "4.6.2.0", "Benchmark", "Comparator", "Tumor-only and paired tumor/normal somatic calling; PASS calls only.", "https://gatk.broadinstitute.org/"],
+  ["BAMSurgeon", "–", "Benchmark", "Tool", "Adds synthetic somatic mutations to held-out control genomes.", "https://github.com/adamewing/bamsurgeon"],
+  ["SEQC2 HCC1395 / HCC1395BL", "v1.2 truth", "Benchmark", "Data", "Public tumor/normal WGS and consortium somatic truth; mixed 10–80%.", "https://www.ncbi.nlm.nih.gov/sra/SRR7890824"],
+  ["gnomAD", "genomes", "Evidence", "Resource", "Population allele frequency (View A; population rule).", "https://gnomad.broadinstitute.org/"],
+  ["ClinVar", "GRCh38", "Evidence", "Resource", "Clinical significance; predisposition rule.", "https://www.ncbi.nlm.nih.gov/clinvar/"],
+  ["GENCODE", "GRCh38", "Evidence", "Resource", "Gene annotation and nearest gene.", "https://www.gencodegenes.org/"],
+  ["GIAB stratifications", "v3.3", "Evidence", "Resource", "Difficult and easy genome regions.", "https://github.com/genome-in-a-bottle/genome-stratifications"],
+  ["ENCODE blacklist", "v2", "Evidence", "Resource", "Problematic regions (View B).", "https://github.com/Boyle-Lab/Blacklist"],
+  ["98 control genomes", "–", "Evidence", "Data", "Background features and cohort panel of normals. Not shared.", null],
+  ["Labelling functions", "13", "Weak supervision", "Model", "Expert rules that vote or abstain.", null],
+  ["Label model", "EM", "Weak supervision", "Model", "Data programming; learns rule reliability without truth.", null],
+  ["End model", "TabM-style", "Model", "Model", "8-member ensemble MLP, GCE loss, masked reconstruction, temperature scaling.", null],
+  ["Gradient boosting / logistic regression", "scikit-learn 1.9", "Model", "Comparator", "Model variants for the agreement-vs-accuracy test.", "https://scikit-learn.org/"],
+  ["Split conformal prediction", "α = 0.1", "Uncertainty", "Model", "Prediction sets; defines the unresolved layer.", null],
+  ["Snakemake", "8.30", "Workflow", "Tool", "Workflow engine; SLURM profile, ≤ 20 cores and 200 GB per job.", "https://snakemake.github.io/"],
+  ["Python · NumPy · SciPy · pandas", "3.11", "Workflow", "Tool", "Everything else, including the neural network.", "https://numpy.org/"],
+];
+let regKind = "All";
+function renderReg() {
+  const q = $("#reg-q").value.toLowerCase(), L = $("#reg-list"); L.innerHTML = "";
+  REG.filter(r => (regKind === "All" || r[3] === regKind) && r.join(" ").toLowerCase().includes(q)).forEach(r => {
+    const d = H("div", { class: "reg" }); d.innerHTML = `<div class="reg-top"><b>${r[5] ? `<a href="${r[5]}" target="_blank" rel="noopener">${r[0]}</a>` : r[0]}</b><span class="mono">${r[1]}</span><span class="tag">${r[2]}</span><span class="tag">${r[3]}</span></div><p>${r[4]}</p>`; L.appendChild(d);
+  });
+}
+["All", "Tool", "Resource", "Data", "Model", "Comparator"].forEach(k => { const b = H("button", { class: "chip", "aria-pressed": k === "All" }, k); b.onclick = () => { regKind = k; $$("#reg-chips .chip").forEach(c => c.setAttribute("aria-pressed", c === b)); renderReg(); }; $("#reg-chips").appendChild(b); });
+$("#reg-q").oninput = renderReg;
+function openDrawer() { $("#drawer").hidden = false; $("#scrim").hidden = false; renderReg(); $("#reg-q").focus(); }
+function closeDrawer() { $("#drawer").hidden = true; $("#scrim").hidden = true; $("#regbtn").focus(); }
+$("#regbtn").onclick = openDrawer; $("#drawer-x").onclick = closeDrawer; $("#scrim").onclick = closeDrawer;
+
+/* ---------------- tour ---------------- */
+const TOUR = [
+  ["wgs", "One genome, no normal", "In pediatric leukemia the blood can contain the leukemia itself, so there is often no clean normal sample to compare with."],
+  ["ctrl", "Unrelated controls as background", "98 non-cancer genomes tell us which variants and artifacts are common locally. They are never treated as a normal."],
+  ["call", "Every variant, one row", "FreeBayes and Manta find small and structural variants; each alternate allele becomes one row of evidence."],
+  ["va", "Two views and a context", "View A is allele evidence, View B is read and background evidence, and the context is the tumor fraction from copy-number imbalance."],
+  ["lf", "Experts write rules", "Thirteen simple rules vote for an origin or stay silent. No truth labels are needed."],
+  ["lm", "The rules are weighed", "A label model learns how reliable each rule is and gives every variant a probabilistic weak label."],
+  ["em", "A small ensemble learns", "Eight members share one network and learn from the weak labels with a noise-robust loss."],
+  ["cp", "Doubt is kept", "Conformal prediction resolves a variant only when one class is clear; the rest stay unresolved."],
+  ["out", "Then we check against truth", "On SEQC2 and spike-in genomes, germline calls are accurate and the germline filter helps tumor-only calling. Press Run to watch it."],
+];
+let ti = -1;
+function tour(i) {
+  ti = i; if (i < 0 || i >= TOUR.length) { $("#caption").hidden = true; $("#tourbtn").setAttribute("aria-pressed", false); $$(".node").forEach(n => n.classList.remove("active")); ti = -1; return; }
+  const [id, t, x] = TOUR[i]; $("#caption").hidden = false; $("#tourbtn").setAttribute("aria-pressed", true);
+  $("#cap-step").textContent = `${i + 1} / ${TOUR.length}`; $("#cap-title").textContent = t; $("#cap-text").textContent = x;
+  $$(".node").forEach(n => n.classList.toggle("active", n.dataset.id === id));
+  document.querySelector(".stage-card").scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+}
+$("#tourbtn").onclick = () => tour(ti >= 0 ? -1 : 0); $("#cap-next").onclick = () => tour(ti + 1); $("#cap-prev").onclick = () => tour(Math.max(0, ti - 1)); $("#cap-x").onclick = () => tour(-1);
+
+/* ---------------- controls ---------------- */
+$("#run").onclick = run; $("#replay").onclick = run;
+$("#skip").onclick = () => { if (!running) { resetStage(); $("#log").innerHTML = ""; } finishNow(); $("#runlog").open = true; $("#logst").textContent = "done"; };
+$("#speed").oninput = e => $("#speedv").textContent = (+e.target.value) + "×";
+$("#case").onchange = () => { resetStage(); $("#log").innerHTML = ""; $("#logst").textContent = "idle"; };
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input,select,textarea")) return;
+  if (e.key === "Escape") { if (!$("#modal").hidden) closeModal(); else if (!$("#drawer").hidden) closeDrawer(); else if (ti >= 0) tour(-1); return; }
+  if (ti >= 0 && (e.key === "ArrowRight" || e.key === " ")) { e.preventDefault(); tour(ti + 1); return; }
+  if (ti >= 0 && e.key === "ArrowLeft") { tour(Math.max(0, ti - 1)); return; }
+  if (!$("#modal").hidden || !$("#drawer").hidden) return;
+  const k = e.key.toLowerCase(); if (k === "r") run(); else if (k === "p") tour(ti >= 0 ? -1 : 0); else if (k === "g") openDrawer(); else if (k === "t") $("#theme").click();
+});
+
+/* ---------------- charts ---------------- */
+function cw(el, max) { return Math.max(300, Math.min(max, Math.round(el.clientWidth || max))); }
+function frame(el, W, Hh, m) { el.innerHTML = ""; const svg = S("svg", { viewBox: `0 0 ${W} ${Hh}`, role: "img" }); el.appendChild(svg); const g = S("g", { transform: `translate(${m.l},${m.t})` }, svg); return { svg, g, w: W - m.l - m.r, h: Hh - m.t - m.b }; }
+const lin = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+function yAxis(g, y, w, ticks, fmt = v => v) { const a = S("g", { class: "grid" }, g); ticks.forEach(t => { S("line", { x1: 0, x2: w, y1: y(t), y2: y(t) }, a); S("text", { x: -8, y: y(t) + 4, "text-anchor": "end" }, g).textContent = fmt(t); }); }
+
+/* 0. low tumor fraction */
+const LOWG = [["seqc2", 0.1, "SEQC2 10%"], ["seqc2", 0.2, "SEQC2 20%"], ["spike", 0.3, "Spike-ins 30%"]];
+function pget(ts, tf, st, m) { return (D.private || []).find(r => r.truth_set === ts && Math.abs(r.purity - tf) < 1e-9 && r.stratum === st && r.method === m); }
+function groupedBars(el, series, valueOf, fmtv, ymax, ylab) {
+  const W = cw(el, 520), F = frame(el, W, 300, { l: 46, r: 8, t: 46, b: 40 }), y = lin(0, ymax, F.h, 0), gw = F.w / LOWG.length, bw = (gw - 18) / series.length;
+  F.svg.setAttribute("aria-label", ylab);
+  yAxis(F.g, y, F.w, [0, ymax / 4, ymax / 2, 3 * ymax / 4, ymax], v => fmtv(v, true));
+  series.forEach(([m, lab, col], i) => { const lx = (i % 3) * (F.w / 3), ly = -34 + Math.floor(i / 3) * 15; S("rect", { x: lx, y: ly, width: 10, height: 10, rx: 2, fill: `var(${col})` }, F.g); S("text", { x: lx + 14, y: ly + 9, style: "font-size:11px" }, F.g).textContent = lab; });
+  LOWG.forEach(([ts, tf, gl], j) => {
+    S("text", { x: j * gw + gw / 2, y: F.h + 18, "text-anchor": "middle", style: "font-size:11.5px" }, F.g).textContent = gl;
+    series.forEach(([m, lab, col], i) => { const v = valueOf(ts, tf, m); if (v == null) return; const xx = j * gw + 9 + i * bw;
+      const r = S("rect", { x: xx + 1, y: y(Math.min(v, ymax)), width: bw - 2, height: Math.max(0, F.h - y(Math.min(v, ymax))), rx: 2, fill: `var(${col})` }, F.g);
+      S("text", { x: xx + bw / 2, y: y(Math.min(v, ymax)) - 4, "text-anchor": "middle", style: "font-family:var(--fm);font-size:10px" }, F.g).textContent = fmtv(v);
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>${lab}</b><br>${gl} tumor<br>${fmtv(v)}`)); r.addEventListener("mouseleave", hideTip); });
+  });
+}
+function drawLow() {
+  if (!D.private) return;
+  groupedBars($("#c-priv"), [["full", "OrigoVar", "--germ"], ["label_model", "Label model", "--ink2"], ["manuscript_rules_v2", "Previous rules", "--muted"], ["controls_PoN", "Panel of normals", "--neutral"], ["gnomAD_or_controls", "gnomAD or controls", "--stage-line"]],
+    (ts, tf, m) => { const r = pget(ts, tf, "private", m); return r ? r.germline_recall : null; }, (v, ax) => ax ? (v * 100).toFixed(0) + "%" : (v === 0 ? "0" : (v * 100).toFixed(0) + "%"), 1, "Recall of private germline variants at low tumor fraction");
+  groupedBars($("#c-cost"), [["full", "OrigoVar", "--germ"], ["controls_PoN", "Panel of normals", "--neutral"], ["gnomAD_or_controls", "gnomAD or controls", "--muted"]],
+    (ts, tf, m) => { const r = pget(ts, tf, "all", m); return r ? r.true_somatic_called_germline / r.n_true_somatic : null; }, (v, ax) => ax ? (v * 100).toFixed(1) + "%" : (v * 100).toFixed(1) + "%", 0.08, "Share of true somatic variants removed by each germline filter");
+}
+
+/* I. agreement vs accuracy */
+let agreeMode = "agree";
+const AG_MODELS = ["hgb_full", "no_recon", "full", "no_context", "logistic_full", "hgb_view_B", "view_B_only"];
+function agreeVals(mode) {
+  return AG_MODELS.map(m => {
+    if (mode === "agree") { const r = D.cv.find(x => x.spec === m && x.reference === "vs_label_model"); return { m, v: r.macro_f1_mean, e: r.macro_f1_std }; }
+    if (mode === "germ") { const r = D.classification.filter(x => x.method === m && x.class === "germline" && x.truth_set === "seqc2"); return { m, v: r.reduce((a, b) => a + b.f1, 0) / r.length, lo: Math.min(...r.map(x => x.f1)), hi: Math.max(...r.map(x => x.f1)) }; }
+    const r = D.somatic.filter(x => x.method === m && x.truth_set === "seqc2"); return { m, v: r.reduce((a, b) => a + b.precision, 0) / r.length, lo: Math.min(...r.map(x => x.precision)), hi: Math.max(...r.map(x => x.precision)) };
+  });
+}
+let agreeBars = null;
+function drawAgree(animate) {
+  const el = $("#c-agree"), vals = agreeVals(agreeMode), rowH = 34, W = cw(el, 860), Hh = vals.length * rowH + 50, m = { l: W < 600 ? 150 : 210, r: 60, t: 10, b: 36 };
+  const max = agreeMode === "soma" ? 0.15 : 1;
+  if (!agreeBars || !animate) {
+    const F = frame(el, W, Hh, m); const x = lin(0, max, 0, F.w);
+    F.svg.setAttribute("aria-label", "Bar chart: agreement with weak labels and accuracy on truth genomes for seven models");
+    agreeBars = { F, rows: {} };
+    const ax = S("g", { class: "grid" }, F.g); agreeBars.ax = ax;
+    vals.forEach((d, i) => {
+      const y = i * rowH; const hl = d.m === "full";
+      S("text", { x: -12, y: y + 20, "text-anchor": "end", style: hl ? "font-weight:600;fill:var(--ink)" : "" }, F.g).textContent = MN[d.m];
+      const bar = S("rect", { x: 0, y: y + 6, height: 20, rx: 4, width: 0, fill: hl ? "var(--germ)" : "var(--neutral)" }, F.g);
+      const err = S("line", { y1: y + 16, y2: y + 16, stroke: "var(--ink)", "stroke-width": 1.4 }, F.g);
+      const lab = S("text", { y: y + 20, style: "font-family:var(--fm);font-size:11.5px" }, F.g);
+      const hit = S("rect", { x: -m.l, y, width: W, height: rowH, fill: "transparent" }, F.g);
+      hit.addEventListener("mousemove", ev => { const dd = agreeVals(agreeMode)[i]; showTip(ev, `<b>${MN[dd.m]}</b><br>${agreeMode === "agree" ? `macro-F1 vs label model ${f3(dd.v)} ± ${f3(dd.e)}` : `${agreeMode === "germ" ? "germline F1" : "somatic precision"}, SEQC2 mean ${f3(dd.v)}<br>range ${f3(dd.lo)}–${f3(dd.hi)}`}`); });
+      hit.addEventListener("mouseleave", hideTip);
+      agreeBars.rows[d.m] = { bar, err, lab };
+    });
+    agreeBars.axisLabel = S("text", { x: 0, y: Hh - m.t - 6, style: "font-size:11.5px;fill:var(--muted)" }, F.g);
+  }
+  const F = agreeBars.F, x = lin(0, max, 0, F.w);
+  agreeBars.ax.innerHTML = ""; const tks = agreeMode === "soma" ? [0, .05, .1, .15] : [0, .25, .5, .75, 1];
+  tks.forEach(t => { S("line", { x1: x(t), x2: x(t), y1: 0, y2: vals.length * rowH }, agreeBars.ax); S("text", { x: x(t), y: vals.length * rowH + 14, "text-anchor": "middle", style: "font-size:11px" }, agreeBars.ax).textContent = t; });
+  agreeBars.axisLabel.textContent = agreeMode === "agree" ? "Macro-F1 against the weak labels, held-out patients (agreement)" : agreeMode === "germ" ? "Germline F1 on SEQC2 mixtures, mean over 5 tumor fractions (accuracy)" : "Somatic precision on SEQC2 mixtures, mean over 5 tumor fractions (accuracy)";
+  agreeBars.axisLabel.setAttribute("y", vals.length * rowH + 32);
+  vals.forEach(d => { const r = agreeBars.rows[d.m]; r.bar.style.transition = animate && !reduce ? "width .8s cubic-bezier(.3,.7,.2,1)" : "none"; r.bar.setAttribute("width", Math.max(1, x(Math.min(d.v, max))));
+    const lo = d.e != null ? d.v - d.e : d.lo, hi = d.e != null ? d.v + d.e : d.hi; r.err.setAttribute("x1", x(Math.min(lo, max))); r.err.setAttribute("x2", x(Math.min(hi, max)));
+    r.lab.setAttribute("x", x(Math.min(hi, max)) + 8); r.lab.textContent = f3(d.v); });
+  $("#t-agree").innerHTML = agreeMode === "agree" ? "<b>Agreement:</b> gradient boosting copies the threshold rules almost perfectly (0.996); OrigoVar reaches 0.924. Agreement measures faithfulness to the rules, not truth." :
+    agreeMode === "germ" ? "<b>Germline accuracy</b> (bars: mean; lines: range over tumor fractions): every learner trained on OrigoVar\u2019s weak labels is close, and gradient boosting is not better despite near-perfect agreement. The framework (weak labels, features, context) drives performance; agreement cannot be used to choose a model." :
+    "<b>Somatic precision</b> (bars: mean; lines: range over tumor fractions): every single-sample model stays at or below about 0.1 on SEQC2. Without a normal, private germline variants and mapping artifacts look somatic.";
+}
+$$("#r1 .seg button").forEach(b => b.onclick = () => { agreeMode = b.dataset.m; $$("#r1 .seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawAgree(true); });
+
+/* II. germline filter */
+let gfTs = "seqc2", gfM = "F1";
+const GF = [["Mutect2 TO", "Mutect2 tumor-only", "--neutral", ""], ["Mutect2 TO - seen in cohort controls", "− seen in 98 controls", "--unres", ""], ["Mutect2 TO - ours germline", "− OrigoVar germline", "--germ", ""], ["Mutect2 TN (paired reference)", "Mutect2 tumor/normal (paired)", "--ink", "2 4"]];
+function drawFilter() {
+  const el = $("#c-filter"), W = cw(el, 860), Hh = W < 600 ? 300 : 330, m = { l: 40, r: W < 600 ? 10 : 250, t: 14, b: 40 }; const F = frame(el, W, Hh, m);
+  F.svg.setAttribute("aria-label", `Line chart of ${gfM} against tumor fraction for five call sets on ${gfTs}`);
+  const rows = D.filters.filter(r => r.ts === gfTs), tfs = [...new Set(rows.map(r => r.tf))].sort((a, b) => a - b);
+  const x = lin(tfs[0], tfs[tfs.length - 1], 0, F.w), y = lin(0, 1, F.h, 0);
+  const x0 = gfTs === "seqc2" ? x(0.3) : x(0.45);
+  S("rect", { x: x0, y: 0, width: F.w - x0, height: F.h, fill: "var(--hair2)", opacity: .7 }, F.g);
+  S("text", { x: F.w - 6, y: 14, "text-anchor": "end", style: "font-size:11px;fill:var(--muted)" }, F.g).textContent = "outside the intended range";
+  yAxis(F.g, y, F.w, [0, .2, .4, .6, .8, 1], v => v.toFixed(1));
+  tfs.forEach(t => S("text", { x: x(t), y: F.h + 18, "text-anchor": "middle" }, F.g).textContent = t);
+  S("text", { x: F.w / 2, y: F.h + 36, "text-anchor": "middle", style: "fill:var(--muted);font-size:11.5px" }, F.g).textContent = "Tumor fraction";
+  const ends = [];
+  GF.forEach(([key, lab, col, dash]) => {
+    const pts = tfs.map(t => { const r = rows.find(q => q.tf === t && q.set === key); return r ? [x(t), y(r[gfM]), r, t] : null; }).filter(Boolean);
+    const path = S("path", { d: "M" + pts.map(p => p[0] + "," + p[1]).join("L"), fill: "none", stroke: `var(${col})`, "stroke-width": key.includes("ours germline") && !key.includes("controls or") ? 2.6 : 2, "stroke-dasharray": dash }, F.g);
+    if (!reduce) { const L = path.getTotalLength(); path.style.strokeDasharray = dash || `${L} ${L}`; if (!dash) { path.style.strokeDashoffset = L; requestAnimationFrame(() => { path.style.transition = "stroke-dashoffset .9s ease"; path.style.strokeDashoffset = 0; }); } }
+    pts.forEach(([px, py, r, t]) => {
+      S("circle", { cx: px, cy: py, r: 4.5, fill: "var(--surface)", stroke: `var(${col})`, "stroke-width": 2 }, F.g);
+      const hit = S("circle", { cx: px, cy: py, r: 13, fill: "transparent" }, F.g);
+      hit.addEventListener("mousemove", ev => showTip(ev, `<b>${lab}</b><br>${gfTs === "seqc2" ? "SEQC2" : "Spike-ins"}, tumor ${t}<br>precision ${f3(r.P)} · recall ${f3(r.R)} · F1 ${f3(r.F1)}`)); hit.addEventListener("mouseleave", hideTip);
+    });
+    const lp = pts[pts.length - 1]; ends.push({ y: lp[1], lab, col });
+  });
+  ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16;
+  if (W >= 600) ends.forEach(e => { S("text", { x: F.w + 12, y: e.y + 4, style: `fill:var(${e.col === "--ink" ? "--ink" : e.col});font-size:12px;font-weight:500` }, F.g).textContent = e.lab; });
+  $("#gf-legend").innerHTML = W < 600 ? GF.map(([k, lab, col, dash]) => `<span><i style="--c:var(${col})"></i>${lab}</span>`).join("") : "";
+  const r = (k, t) => D.filters.find(q => q.ts === gfTs && q.tf === t && q.set === k);
+  $("#t-filter").innerHTML = gfTs === "seqc2" ?
+    `<b>SEQC2:</b> at 10% tumor, removing OrigoVar germline calls lifts F1 from ${f2(r("Mutect2 TO", .1).F1)} to ${f2(r("Mutect2 TO - ours germline", .1).F1)} (controls filter ${f2(r("Mutect2 TO - seen in cohort controls", .1).F1)}). From 40% tumor up, clonal somatic variants near VAF 0.5 look germline, and the controls filter is better.` :
+    `<b>Spike-ins:</b> at 30% tumor, Mutect2 tumor-only F1 ${f2(r("Mutect2 TO", .3).F1)} → ${f2(r("Mutect2 TO - ours germline", .3).F1)} with the OrigoVar filter (controls filter ${f2(r("Mutect2 TO - seen in cohort controls", .3).F1)}). Paired calling stays the reference (${f2(r("Mutect2 TN (paired reference)", .3).F1)}): when a matched normal exists, use it.`;
+}
+function segBind(sel, set) { $$(sel + " button").forEach(b => b.onclick = () => { $$(sel + " button").forEach(x => x.setAttribute("aria-pressed", x === b)); set(b.dataset.v); drawFilter(); }); }
+segBind("#gf-ts", v => gfTs = v); segBind("#gf-m", v => gfM = v);
+
+/* III. tumor fraction + VAF */
+function drawTF() {
+  const F = frame($("#c-tf"), 420, 330, { l: 46, r: 16, t: 14, b: 44 }), x = lin(0, 1, 0, F.w), y = lin(0, 1, F.h, 0);
+  F.svg.setAttribute("aria-label", "Scatter plot of estimated against true tumor fraction on SEQC2");
+  yAxis(F.g, y, F.w, [0, .2, .4, .6, .8, 1], v => v.toFixed(1));
+  [0, .2, .4, .6, .8, 1].forEach(t => S("text", { x: x(t), y: F.h + 18, "text-anchor": "middle" }, F.g).textContent = t.toFixed(1));
+  S("text", { x: F.w / 2, y: F.h + 38, "text-anchor": "middle", style: "fill:var(--muted);font-size:11.5px" }, F.g).textContent = "True tumor fraction (SEQC2)";
+  S("line", { x1: x(0), y1: y(0), x2: x(1), y2: y(1), stroke: "var(--hair)", "stroke-dasharray": "4 4" }, F.g);
+  D.seqc2_tf.forEach(r => {
+    const cxp = x(r.true_tumor_fraction), cyp = y(r.tumor_fraction_used);
+    S("line", { x1: cxp, x2: cxp, y1: y(r.true_tumor_fraction), y2: cyp, stroke: "var(--unres)", "stroke-width": 1.5 }, F.g);
+    S("circle", { cx: cxp, cy: cyp, r: 7, fill: "var(--unres)", stroke: "var(--surface)", "stroke-width": 2 }, F.g);
+    S("text", { x: cxp - 10, y: cyp - 11, "text-anchor": "end", style: "font-family:var(--fm);font-size:11px" }, F.g).textContent = f2(r.tumor_fraction_used);
+    const h = S("circle", { cx: cxp, cy: cyp, r: 16, fill: "transparent" }, F.g);
+    h.addEventListener("mousemove", ev => showTip(ev, `<b>SEQC2 ${r.true_tumor_fraction * 100}% tumor</b><br>estimate ${f3(r.tumor_fraction_used)}<br>${pct(r.fraction_genome_imbalanced)} of genome imbalanced`)); h.addEventListener("mouseleave", hideTip);
+  });
+}
+function drawVAF() {
+  const rows = D.recall_vaf.filter(r => r.truth_set === "spike"), ms = [["full", "OrigoVar", "--germ"], ["label_model", "Label model", "--neutral"], ["view_B_only", "View B only", "--ch"]];
+  const bins = [...new Set(rows.map(r => r.vaf_bin))];
+  const agg = (m, b) => { const q = rows.filter(r => r.method === m && r.vaf_bin === b); const n = q.reduce((a, r) => a + r.n_true_somatic, 0); return n ? q.reduce((a, r) => a + r.somatic_recall * r.n_true_somatic, 0) / n : 0; };
+  const F = frame($("#c-vaf"), 460, 330, { l: 44, r: 10, t: 30, b: 44 }), y = lin(0, 1, F.h, 0), bw = F.w / bins.length;
+  F.svg.setAttribute("aria-label", "Grouped bar chart of somatic recall by VAF bin");
+  yAxis(F.g, y, F.w, [0, .25, .5, .75, 1], v => v.toFixed(2));
+  ms.forEach(([m, lab, col], i) => { S("rect", { x: i * 120, y: -24, width: 10, height: 10, rx: 2, fill: `var(${col})` }, F.g); S("text", { x: i * 120 + 15, y: -15, style: "font-size:11.5px" }, F.g).textContent = lab; });
+  bins.forEach((b, j) => {
+    S("text", { x: j * bw + bw / 2, y: F.h + 18, "text-anchor": "middle", style: "font-size:11px" }, F.g).textContent = b.replace(/[(\]]/g, "").replace(", ", "–").replace("1.01", "1");
+    ms.forEach(([m, lab, col], i) => {
+      const v = agg(m, b), w = (bw - 12) / 3, xx = j * bw + 6 + i * w;
+      const r = S("rect", { x: xx + 1, y: y(v), width: w - 2, height: Math.max(0, F.h - y(v)), rx: 2, fill: `var(${col})` }, F.g);
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>${lab}</b><br>VAF ${b.replace(/[(\]]/g, "").replace(", ", "–")}<br>recall ${pct(v)}`)); r.addEventListener("mouseleave", hideTip);
+    });
+  });
+  S("text", { x: F.w / 2, y: F.h + 38, "text-anchor": "middle", style: "fill:var(--muted);font-size:11.5px" }, F.g).textContent = "Observed VAF of spiked somatic variant";
+}
+
+/* IV. labelling functions */
+function drawLF() {
+  const L = [...D.lfs].sort((a, b) => b.coverage - a.coverage), rowH = 26, W = cw($("#c-lf"), 860), Hh = L.length * rowH + 44, m = { l: 140, r: 70, t: 6, b: 38 };
+  const F = frame($("#c-lf"), W, Hh, m); const lg = v => Math.log10(Math.max(v, 1e-7)), x = lin(-7, 0, 0, F.w);
+  F.svg.setAttribute("aria-label", "Bar chart on a log scale of labelling function coverage");
+  const ax = S("g", { class: "grid" }, F.g); [-7, -6, -5, -4, -3, -2, -1, 0].forEach(t => { S("line", { x1: x(t), x2: x(t), y1: 0, y2: L.length * rowH }, ax); S("text", { x: x(t), y: L.length * rowH + 14, "text-anchor": "middle", style: "font-size:10.5px" }, F.g).textContent = ({ "0": "100%", "-1": "10%", "-2": "1%", "-3": "0.1%", "-4": "0.01%", "-5": "0.001%", "-6": "0.0001%", "-7": "" })[t]; });
+  S("text", { x: 0, y: L.length * rowH + 32, style: "fill:var(--muted);font-size:11.5px" }, F.g).textContent = "Share of variants on which the function voted (log scale)";
+  L.forEach((l, i) => {
+    const yy = i * rowH, col = l.votes_for ? `var(${CLS[l.votes_for]})` : "var(--hair)";
+    S("text", { x: -10, y: yy + 17, "text-anchor": "end", style: "font-family:var(--fm);font-size:11.5px" }, F.g).textContent = l.labeling_function.replace("lf_", "");
+    if (l.coverage > 0) { const r = S("rect", { x: 0, y: yy + 5, width: Math.max(2, x(lg(l.coverage))), height: 16, rx: 3, fill: col }, F.g);
+      S("text", { x: x(lg(l.coverage)) + 6, y: yy + 17, style: "font-family:var(--fm);font-size:11px" }, F.g).textContent = (100 * l.coverage).toFixed(l.coverage < 1e-3 ? 4 : 2) + "%";
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>${l.labeling_function.replace("lf_", "")}</b><br>votes ${CNAME[l.votes_for]}<br>${(100 * l.coverage).toFixed(5)}% of variants`)); r.addEventListener("mouseleave", hideTip); }
+    else S("text", { x: 4, y: yy + 17, style: "fill:var(--muted);font-size:11.5px;font-style:italic" }, F.g).textContent = "never fired";
+  });
+}
+
+/* V. cohort */
+function drawCohort() {
+  const P = D.cohort.profiles, mets = [["frac_population_af_ge_1pct", "population AF ≥ 1%"], ["frac_seen_in_controls", "seen in controls"], ["frac_difficult_or_segdup", "difficult region"]];
+  const F = frame($("#c-cohort"), 440, 320, { l: 40, r: 10, t: 34, b: 48 }), y = lin(0, 1, F.h, 0), gw = F.w / mets.length;
+  F.svg.setAttribute("aria-label", "Grouped bars of predicted class profiles in the cohort");
+  yAxis(F.g, y, F.w, [0, .25, .5, .75, 1], v => (v * 100) + "%");
+  ["germline", "somatic", "artifact"].forEach((c, i) => { const r = P.find(p => p.pred === c); S("rect", { x: i * 135, y: -28, width: 10, height: 10, rx: 2, fill: `var(${CLS[c]})` }, F.g); S("text", { x: i * 135 + 15, y: -19, style: "font-size:11.5px" }, F.g).textContent = `${CNAME[c]} (Ti/Tv ${f2(r.ti_tv)})`; });
+  mets.forEach(([k, lab], j) => {
+    S("text", { x: j * gw + gw / 2, y: F.h + 18, "text-anchor": "middle", style: "font-size:11.5px" }, F.g).textContent = lab;
+    ["germline", "somatic", "artifact"].forEach((c, i) => { const v = P.find(p => p.pred === c)[k], w = (gw - 16) / 3;
+      const r = S("rect", { x: j * gw + 8 + i * w + 1, y: y(v), width: w - 2, height: F.h - y(v), rx: 2, fill: `var(${CLS[c]})` }, F.g);
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>Predicted ${CNAME[c].toLowerCase()}</b><br>${lab}: ${pct(v)}`)); r.addEventListener("mouseleave", hideTip); });
+  });
+  const U = D.cohort.unresolved, bins = ["(0.1, 0.2]", "(0.2, 0.35]", "(0.35, 0.65]", "(0.65, 0.85]", "(0.85, 1.01]"];
+  const G = frame($("#c-unres"), 440, 320, { l: 52, r: 10, t: 34, b: 48 }); G.svg.setAttribute("aria-label", "Stacked bars of unresolved variants by VAF");
+  const tot = bins.map(b => U.filter(u => u.vaf_bin === b).reduce((a, u) => a + u.n, 0)), mx = Math.max(...tot) * 1.08, yy = lin(0, mx, G.h, 0), bw = G.w / bins.length;
+  yAxis(G.g, yy, G.w, [0, 2e5, 4e5, 6e5], v => v / 1e3 + "k");
+  [["none", "neither class", "--unres"], ["germline|somatic", "both classes", "--soma"]].forEach(([s, lab, col], i) => { S("rect", { x: i * 140, y: -28, width: 10, height: 10, rx: 2, fill: `var(${col})` }, G.g); S("text", { x: i * 140 + 15, y: -19, style: "font-size:11.5px" }, G.g).textContent = "set = " + lab; });
+  bins.forEach((b, j) => { let base = 0;
+    [["none", "--unres"], ["germline|somatic", "--soma"]].forEach(([s, col]) => { const n = (U.find(u => u.vaf_bin === b && u.set === s) || { n: 0 }).n; if (!n) return;
+      const r = S("rect", { x: j * bw + 10, y: yy(base + n), width: bw - 20, height: yy(base) - yy(base + n), fill: `var(${col})`, rx: 2 }, G.g); base += n;
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>VAF ${b.replace(/[(\]]/g, "").replace(", ", "–").replace("1.01", "1")}</b><br>${s === "none" ? "neither class" : "both classes"}: ${n.toLocaleString("en-US")}`)); r.addEventListener("mouseleave", hideTip); });
+    S("text", { x: j * bw + bw / 2, y: G.h + 18, "text-anchor": "middle", style: "font-size:11px" }, G.g).textContent = b.replace(/[(\]]/g, "").replace(", ", "–").replace("1.01", "1"); });
+  S("text", { x: G.w / 2, y: G.h + 38, "text-anchor": "middle", style: "fill:var(--muted);font-size:11.5px" }, G.g).textContent = "VAF · unresolved variants with QUAL ≥ 20, all 23 genomes";
+}
+
+/* VI. model explainer */
+let maskOn = false;
+function drawModel(hover = -1) {
+  const F = frame($("#c-model"), 620, 380, { l: 10, r: 10, t: 10, b: 10 }); F.svg.setAttribute("aria-label", "Diagram of the end model: input features, shared layers with eight member adapters, class outputs and a reconstruction head");
+  const feats = [["A", 9, "--germ"], ["B", 9, "--art"], ["C", 2, "--unres"]]; let fy = 20; const fx = 14, fc = [];
+  S("text", { x: fx, y: 12, class: "eb", style: "font-family:var(--fm);font-size:10px;letter-spacing:.12em;fill:var(--muted)" }, F.g).textContent = "FEATURES";
+  feats.forEach(([v, n, col]) => { for (let i = 0; i < n; i++) { const masked = maskOn && (i * 7 + v.charCodeAt(0)) % 4 === 0; fc.push([fx + 10, fy + 8]);
+      S("rect", { x: fx, y: fy, width: 20, height: 15, rx: 3, fill: masked ? "var(--hair2)" : `var(${col})`, stroke: masked ? "var(--muted)" : "none", "stroke-dasharray": "2 2", opacity: masked ? 1 : .85 }, F.g); fy += 17; }
+    S("text", { x: fx + 26, y: fy - n * 17 / 2 + 4, style: "font-size:11px" }, F.g).textContent = v === "A" ? "View A" : v === "B" ? "View B" : "context"; fy += 6; });
+  const L1x = 170, L2x = 300, Ox = 470;
+  const layer = (x, lab) => { S("rect", { x, y: 30, width: 70, height: 300, rx: 10, fill: "var(--paper)", stroke: "var(--hair)" }, F.g); S("text", { x: x + 35, y: 348, "text-anchor": "middle", style: "font-size:11px" }, F.g).textContent = lab; };
+  layer(L1x, "256 · ReLU"); layer(L2x, "256 · ReLU");
+  for (let k = 0; k < 8; k++) { const y = 46 + k * 35, on = hover === k, col = on ? "var(--gold)" : "var(--stage-line)";
+    S("path", { d: `M${fx + 22},${190} C${120},${190} ${130},${y + 8} ${L1x},${y + 8}`, fill: "none", stroke: col, "stroke-width": on ? 2 : 1, opacity: on || hover < 0 ? .9 : .25 }, F.g);
+    S("path", { d: `M${L1x + 70},${y + 8} L${L2x},${y + 8}`, stroke: col, "stroke-width": on ? 2 : 1, opacity: on || hover < 0 ? .9 : .25 }, F.g);
+    S("path", { d: `M${L2x + 70},${y + 8} C${L2x + 110},${y + 8} ${Ox - 40},${120} ${Ox},${120}`, fill: "none", stroke: col, "stroke-width": on ? 2 : 1, opacity: on || hover < 0 ? .9 : .25 }, F.g);
+    [L1x, L2x].forEach(xx => { S("circle", { cx: xx + 12, cy: y + 8, r: 5, fill: on ? "var(--gold)" : "var(--surface)", stroke: "var(--muted)" }, F.g); S("circle", { cx: xx + 58, cy: y + 8, r: 5, fill: on ? "var(--gold)" : "var(--surface)", stroke: "var(--muted)" }, F.g); });
+    const hit = S("rect", { x: L1x, y: y - 6, width: L2x + 70 - L1x, height: 30, fill: "transparent", style: "cursor:pointer" }, F.g);
+    hit.addEventListener("mouseenter", () => drawModel(k)); hit.addEventListener("mouseleave", () => drawModel(-1));
+    S("text", { x: L1x + 35, y: y + 12, "text-anchor": "middle", style: "font-family:var(--fm);font-size:10px;fill:var(--muted)" }, F.g).textContent = "m" + (k + 1);
+  }
+  ["germline", "somatic", "CH_like", "artifact"].forEach((c, i) => { S("rect", { x: Ox, y: 64 + i * 30, width: 120, height: 24, rx: 6, fill: `var(${CLS[c]})`, opacity: .9 }, F.g); S("text", { x: Ox + 10, y: 80 + i * 30, style: "font-size:11.5px;fill:#fff;font-weight:600" }, F.g).textContent = CNAME[c]; });
+  S("text", { x: Ox, y: 52, style: "font-family:var(--fm);font-size:10px;letter-spacing:.12em;fill:var(--muted)" }, F.g).textContent = "MEAN OF 8 · ÷ T";
+  S("rect", { x: Ox, y: 230, width: 120, height: 56, rx: 8, fill: maskOn ? "var(--unres)" : "var(--paper)", stroke: "var(--hair)", opacity: maskOn ? .9 : 1 }, F.g);
+  S("text", { x: Ox + 10, y: 252, style: `font-size:11.5px;font-weight:600;${maskOn ? "fill:#fff" : ""}` }, F.g).textContent = "Reconstruction";
+  S("text", { x: Ox + 10, y: 270, style: `font-size:10.5px;${maskOn ? "fill:#fff" : "fill:var(--muted)"}` }, F.g).textContent = maskOn ? "rebuilding hidden 25%" : "weight 0.1";
+  S("path", { d: `M${L2x + 70},300 C${L2x + 120},300 ${Ox - 40},258 ${Ox},258`, fill: "none", stroke: "var(--stage-line)", "stroke-dasharray": "4 3" }, F.g);
+  S("text", { x: L1x, y: 22, style: "font-size:11px;fill:var(--muted)" }, F.g).textContent = hover >= 0 ? `member ${hover + 1}: shared weights × its own scaling vectors and bias` : "shared weight matrices · 8 members with their own adapters";
+}
+function drawGCE() {
+  const q = +$("#q").value; $("#qv").textContent = q.toFixed(2);
+  const F = frame($("#c-gce"), 440, 250, { l: 44, r: 14, t: 14, b: 40 }), x = lin(0, 1, 0, F.w), y = lin(0, 5, F.h, 0);
+  F.svg.setAttribute("aria-label", "Loss curves of cross-entropy and generalized cross-entropy");
+  yAxis(F.g, y, F.w, [0, 1, 2, 3, 4, 5]);
+  [0, .25, .5, .75, 1].forEach(t => S("text", { x: x(t), y: F.h + 18, "text-anchor": "middle" }, F.g).textContent = t);
+  S("text", { x: F.w / 2, y: F.h + 36, "text-anchor": "middle", style: "fill:var(--muted);font-size:11.5px" }, F.g).textContent = "Model probability for the weak-label class";
+  const ce = [], gce = []; for (let i = 1; i <= 100; i++) { const p = i / 100; ce.push([x(p), y(Math.min(5, -Math.log(p)))]); gce.push([x(p), y((1 - Math.pow(p, q)) / q)]); }
+  S("path", { d: "M" + ce.map(p => p.join(",")).join("L"), fill: "none", stroke: "var(--neutral)", "stroke-width": 2, "stroke-dasharray": "5 4" }, F.g);
+  S("path", { d: "M" + gce.map(p => p.join(",")).join("L"), fill: "none", stroke: "var(--soma)", "stroke-width": 2.6 }, F.g);
+  S("text", { x: x(.06), y: y(4.6), style: "font-size:11.5px;fill:var(--muted)" }, F.g).textContent = "cross-entropy";
+  S("text", { x: x(.42), y: y(2.2), style: "font-size:11.5px;fill:var(--soma);font-weight:600" }, F.g).textContent = `GCE, q = ${q.toFixed(2)} (max ${(1 / q).toFixed(2)})`;
+}
+$("#q").oninput = drawGCE;
+$("#maskbtn").onclick = () => { maskOn = !maskOn; $("#maskbtn").textContent = maskOn ? "Show all features" : "Mask 25% of features"; drawModel(-1); };
+
+function redrawAll() { drawLow(); drawAgree(false); drawFilter(); drawTF(); drawVAF(); drawLF(); drawCohort(); drawModel(-1); drawGCE(); }
+buildStage(); redrawAll();
+let rT, lastW = innerWidth; addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(() => { if (Math.abs(innerWidth - lastW) > 40) { lastW = innerWidth; redrawAll(); } }, 250); });
+})();
+</script>
+
+</body>
+</html>

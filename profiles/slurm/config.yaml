@@ -1,0 +1,16 @@
+# Snakemake 8 SLURM profile. Cores and memory per rule come from config.yaml -> slurm
+# (<= 20 cores, <= 200 GB). Uncomment account/partition if your cluster needs them.
+executor: slurm
+jobs: 60
+latency-wait: 120
+retries: 3
+rerun-incomplete: true
+keep-going: true
+printshellcmds: true
+max-threads: 20
+cores: 20            # per-job thread cap; without it Snakemake caps threads at the login node's CPU count
+default-resources:
+  mem_mb: 8000
+  runtime: 240
+  # slurm_account: "your_account"
+  # slurm_partition: "defq"

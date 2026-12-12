@@ -1,0 +1,423 @@
+# Single-sample somatic / germline / CH deconvolution of pediatric leukemia WGS.
+# Run from the repository root through run.sh (it activates the project environment):
+#   snakemake -s workflow/Snakefile --profile profiles/slurm
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(workflow.basedir).parent
+sys.path.insert(0, str(ROOT))
+from origovar.util import ext, load_config  # noqa: E402
+
+CONFIG = str(Path(config.get("sg_config", ROOT / "config" / "config.yaml")).resolve())
+C = load_config(CONFIG)
+O, E = C["outdir"], ext(C)
+SHEETS = Path(C["inputs"]["sheets_dir"])
+S = pd.read_csv(SHEETS / "samples.tsv", sep="\t", dtype=str).set_index("sample_id")
+T = pd.read_csv(SHEETS / "truth.tsv", sep="\t", dtype={"purity": float})
+CASES = S.index[S["role"] == "case"].tolist()
+BG = S.index[S["role"] == "background"].tolist()
+SPIKE_SRC = S.index[S["role"] == "spike_source"].tolist()
+TRUTH = T["sample_id"].tolist()
+TRUTH_NORMALS = sorted(set(T["normal_id"]))
+SPECS = list(C["model"]["specs"])
+K = int(C["model"]["folds"])
+CHROMS = C["reference"]["chromosomes"]
+CHROMS_CSV = ",".join(CHROMS)
+CHROMS_SP = " ".join(CHROMS)
+SW = C["software"]
+R = C["slurm"]
+CLI = f"cd {ROOT} && python -m origovar.cli"
+REFS = {"REF": C["reference"]["fasta"], "ALT_REF": C["reference"].get("alt_fasta", ""),
+        "SEQC2": C.get("seqc2", {}).get("reference", "")}
+TAGS = [f"P{int(round(p * 100)):02d}" for p in C["spike"]["purities"]]
+COMP_RULE = {"deepsomatic": "deepsomatic_to", "clairs_to": "clairs_to"}   # config key -> output folder
+COMP = [COMP_RULE[c] for c, v in C["comparators"].items() if v.get("enabled") and c in COMP_RULE]
+
+
+PICARD = SW.get("picard_jar") or str(Path(C["project"]) / "tools" / "picard.jar")
+
+
+def res(kind):
+    return dict(mem_mb=R[kind]["mem_mb"], runtime=R[kind]["runtime"])
+
+
+def ref_of(sid):
+    return REFS[S.at[sid, "ref"]]
+
+
+def input_of(sid):
+    return S.at[sid, "path"]
+
+
+def normal_id(sid):
+    return T.set_index("sample_id").at[sid, "normal_id"]
+
+
+def normal_bam(sid):
+    n = normal_id(sid)
+    return f"{O}/spike/source_bam/{n}.bam" if n in SPIKE_SRC else S.at[n, "path"]
+
+
+def aln(sid):
+    """alignment file + a marker that its index (.crai / .bai) exists; callers read both."""
+    return [input_of(sid), f"{O}/index/{sid}.done"]
+
+
+def normal_inputs(sid):
+    n = normal_id(sid)
+    return [normal_bam(sid)] if n in SPIKE_SRC else [S.at[n, "path"], f"{O}/index/{n}.done"]
+
+
+wildcard_constraints:
+    sid=r"[^/]+",
+    c=r"[^/]+",
+    tag=r"P\d+",
+    spec=r"[^/]+",
+    k=r"\d+",
+    chrom=r"chr[0-9XY]+",
+    refkey=r"REF|ALT_REF|SEQC2",
+
+
+localrules: all
+
+
+rule all:
+    input:
+        f"{O}/results/results_summary.md",
+        f"{O}/results/figures/DONE",
+
+
+# ------------------------------------------------------------------ calling ---
+rule regions:
+    output: f"{O}/calls/regions_{{refkey}}.tsv"
+    params: fai=lambda w: REFS[w.refkey] + ".fai"
+    resources: **res("small")
+    shell: "python {ROOT}/scripts/make_regions.py {params.fai} {C[calling][freebayes_region_mb]} {CHROMS_CSV} > {output}"
+
+
+rule index_aln:
+    input: lambda w: input_of(w.sid)
+    output: f"{O}/index/{{sid}}.done"
+    threads: R["index"]["threads"]
+    resources: **res("index")
+    shell:
+        "f={input}; case $f in *.cram) [[ -s $f.crai ]] || {SW[tools_bin]}/samtools index -@ {threads} $f ;; "
+        "*.bam) [[ -s $f.bai || -s ${{f%.bam}}.bai ]] || {SW[tools_bin]}/samtools index -@ {threads} $f ;; esac; touch {output}"
+
+
+rule freebayes:
+    input:
+        aln=lambda w: aln(w.sid),
+        regions=lambda w: f"{O}/calls/regions_{S.at[w.sid, 'ref']}.tsv",
+    output: f"{O}/calls/freebayes/{{sid}}.vcf.gz"
+    log: f"{O}/logs/freebayes/{{sid}}.log"
+    params: ref=lambda w: ref_of(w.sid)
+    threads: R["freebayes"]["threads"]
+    resources: **res("freebayes")
+    shell: "bash {ROOT}/scripts/call_freebayes.sh {input.aln[0]} {params.ref} {output} {threads} {input.regions} "
+           "'{SW[freebayes_modules]}' {SW[tools_bin]} > {log} 2>&1"
+
+
+rule manta:
+    input: lambda w: aln(w.sid)
+    output: f"{O}/calls/manta/{{sid}}/results/variants/tumorSV.vcf.gz"
+    log: f"{O}/logs/manta/{{sid}}.log"
+    params: ref=lambda w: ref_of(w.sid), run=lambda w: f"{O}/calls/manta/{w.sid}"
+    threads: R["manta"]["threads"]
+    resources: **res("manta")
+    shell: "bash {ROOT}/scripts/call_manta.sh {input[0]} {params.ref} {params.run} {threads} {SW[manta_bin]} "
+           "{SW[tools_bin]} '{CHROMS_SP}' > {log} 2>&1"
+
+
+# ----------------------------------------------------- truth set 1: spike-ins --
+# Converted and spiked BAMs are temporary: Snakemake deletes them once every caller has used them.
+rule source_bam:
+    input: lambda w: input_of(w.c)
+    output: bam=temp(f"{O}/spike/source_bam/{{c}}.bam")
+    params: ref=lambda w: ref_of(w.c)
+    threads: R["convert"]["threads"]
+    resources: **res("convert")
+    shell: "bash {ROOT}/scripts/cram_to_bam.sh {input} {params.ref} {output.bam} {threads} {SW[tools_bin]}"
+
+
+rule bwa_index:
+    input: REFS["REF"]
+    output: REFS["REF"] + ".bwt"
+    log: f"{O}/logs/bwa_index.log"
+    resources: **res("bwa_index")
+    shell: "{SW[tools_bin]}/bwa index {input} > {log} 2>&1"
+
+
+rule spike_design:
+    input: f"{O}/calls/freebayes/{{c}}.vcf.gz"
+    output: [f"{O}/spike/design/{{c}}/{x}_{t}.{y}" for t in TAGS for x, y in (("snv", "txt"), ("indel", "txt"), ("truth", "tsv"))]
+    log: f"{O}/logs/spike_design/{{c}}.log"
+    resources: **res("features")
+    shell: "{CLI} spike-design --config {CONFIG} --control {wildcards.c} 2> {log}"
+
+
+rule bamsurgeon:
+    input:
+        bam=f"{O}/spike/source_bam/{{c}}.bam",
+        snv=f"{O}/spike/design/{{c}}/snv_{{tag}}.txt",
+        indel=f"{O}/spike/design/{{c}}/indel_{{tag}}.txt",
+        bwt=REFS["REF"] + ".bwt",
+    output: bam=temp(f"{O}/spike/bam/{{c}}_{{tag}}.bam"),
+            real=f"{O}/spike/realized/{{c}}_{{tag}}.tsv"
+    log: f"{O}/logs/bamsurgeon/{{c}}_{{tag}}.log"
+    # every worker loads the bwa index (~6 GB): 16 workers, 180 GB
+    threads: min(R["bamsurgeon"]["threads"], 16)
+    resources: mem_mb=max(R["bamsurgeon"]["mem_mb"], 180000), runtime=R["bamsurgeon"]["runtime"]
+    shell: "bash {ROOT}/scripts/bamsurgeon.sh {input.bam} {REFS[REF]} {input.snv} {input.indel} {output.bam} {threads} "
+           "{SW[bamsurgeon_bin]} {SW[tools_bin]} {C[seed]} {C[spike][mindepth]} {output.real} {PICARD} > {log} 2>&1"
+
+
+# ------------------------------------------------------- conventional callers --
+def m2_ref(w):
+    return REFS["SEQC2"] if S.at[w.sid, "ref"] == "SEQC2" else REFS["REF"]
+
+
+def m2_extra(w):
+    return "--disable-sequence-dictionary-validation true" if S.at[w.sid, "ref"] == "SEQC2" else ""
+
+
+rule mutect2_to:
+    input: tum=lambda w: aln(w.sid), gn=C["resources"]["gnomad_af_vcf"], pon=C["resources"]["panel_of_normals"]
+    output: f"{O}/comparators/mutect2_to/{{sid}}.vcf.gz"
+    log: f"{O}/logs/mutect2_to/{{sid}}.log"
+    params: ref=m2_ref, extra=m2_extra
+    threads: R["mutect2"]["threads"]
+    resources: **res("mutect2")
+    shell: "bash {ROOT}/scripts/mutect2.sh to {input.tum[0]} - {params.ref} {input.gn} {input.pon} {output} {threads} "
+           "{SW[tools_bin]} '{CHROMS_SP}' '{params.extra}' > {log} 2>&1"
+
+
+rule mutect2_tn:
+    input: tum=lambda w: aln(w.sid), nor=lambda w: normal_inputs(w.sid), gn=C["resources"]["gnomad_af_vcf"], pon=C["resources"]["panel_of_normals"]
+    output: f"{O}/comparators/mutect2_tn/{{sid}}.vcf.gz"
+    log: f"{O}/logs/mutect2_tn/{{sid}}.log"
+    params: ref=m2_ref, extra=m2_extra
+    threads: R["mutect2"]["threads"]
+    resources: **res("mutect2")
+    shell: "bash {ROOT}/scripts/mutect2.sh tn {input.tum[0]} {input.nor[0]} {params.ref} {input.gn} {input.pon} {output} {threads} "
+           "{SW[tools_bin]} '{CHROMS_SP}' '{params.extra}' > {log} 2>&1"
+
+
+rule deepsomatic_to:
+    input: lambda w: aln(w.sid)
+    output: f"{O}/comparators/deepsomatic_to/{{sid}}.vcf.gz"
+    log: f"{O}/logs/deepsomatic/{{sid}}.log"
+    params: ref=m2_ref, img=C["comparators"]["deepsomatic"]["image"], mt=C["comparators"]["deepsomatic"]["model_type"]
+    threads: R["mutect2"]["threads"]
+    resources: **res("mutect2")
+    shell:
+        "export SINGULARITY_CACHEDIR={C[project]}/.cache/singularity TMPDIR={C[project]}/tmp; "
+        "D=$(dirname {input[0]}); R=$(dirname {params.ref}); W={O}/comparators/deepsomatic_to/{wildcards.sid}.work; mkdir -p $W; "
+        "{SW[singularity]} exec -B $D,$R,$W,{O} {params.img} run_deepsomatic --model_type={params.mt} "
+        "--ref={params.ref} --reads_tumor={input[0]} --sample_name_tumor={wildcards.sid} --output_vcf={output} "
+        "--num_shards={threads} --intermediate_results_dir=$W --use_default_pon_filtering=true > {log} 2>&1; rm -rf $W"
+
+
+rule clairs_to:
+    input: lambda w: aln(w.sid)
+    output: f"{O}/comparators/clairs_to/{{sid}}.vcf.gz"
+    log: f"{O}/logs/clairs_to/{{sid}}.log"
+    params: ref=m2_ref, img=C["comparators"]["clairs_to"]["image"], pl=C["comparators"]["clairs_to"]["platform"]
+    threads: R["mutect2"]["threads"]
+    resources: **res("mutect2")
+    shell:
+        "export SINGULARITY_CACHEDIR={C[project]}/.cache/singularity TMPDIR={C[project]}/tmp; "
+        "D=$(dirname {input[0]}); R=$(dirname {params.ref}); W={O}/comparators/clairs_to/{wildcards.sid}.work; mkdir -p $W; "
+        "{SW[singularity]} exec -B $D,$R,$W {params.img} /opt/bin/run_clairs_to --tumor_bam_fn {input[0]} --ref_fn {params.ref} "
+        "--threads {threads} --platform {params.pl} --output_dir $W > {log} 2>&1; "
+        "{SW[tools_bin]}/bcftools concat -a $W/snv.vcf.gz $W/indel.vcf.gz -Oz -o {output} && rm -rf $W"
+
+
+# ----------------------------------------------------------------- resources --
+rule gnomad_table:
+    input: C["resources"]["gnomad_af_vcf"]
+    output: f"{C['resources']['gnomad_dir']}/gnomad_{{chrom}}{E}"
+    log: f"{O}/logs/gnomad_table/{{chrom}}.log"
+    resources: **res("features")
+    shell:
+        "D=$(dirname {output}); {SW[tools_bin]}/bcftools view -r {wildcards.chrom} {input} | {SW[tools_bin]}/bcftools norm -m-any | "
+        "{SW[tools_bin]}/bcftools query -f '%CHROM\\t%POS\\t%REF\\t%ALT\\t%AF\\n' > $D/dump_{wildcards.chrom}.tsv && "
+        "{CLI} gnomad-table --config {CONFIG} --dump $D/dump_{wildcards.chrom}.tsv --out {output} 2> {log} && rm $D/dump_{wildcards.chrom}.tsv"
+
+
+# ------------------------------------------------------- control background --
+rule control_extract:
+    input: f"{O}/calls/freebayes/{{sid}}.vcf.gz", f"{O}/calls/manta/{{sid}}/results/variants/tumorSV.vcf.gz"
+    output: f"{O}/background/per_control/{{sid}}/DONE"
+    log: f"{O}/logs/control_extract/{{sid}}.log"
+    resources: **res("background")
+    shell: "{CLI} control-extract --config {CONFIG} --sample {wildcards.sid} 2> {log}"
+
+
+rule control_merge:
+    input: expand(f"{O}/background/per_control/{{s}}/DONE", s=BG)
+    output: f"{O}/background/merged/background_summary.json"
+    log: f"{O}/logs/control_merge.log"
+    threads: R["background"]["threads"]
+    resources: **res("background")
+    shell: "{CLI} control-merge --config {CONFIG} 2> {log}"
+
+
+# ----------------------------------------------------------------- features --
+rule features:
+    input:
+        f"{O}/calls/freebayes/{{sid}}.vcf.gz",
+        f"{O}/calls/manta/{{sid}}/results/variants/tumorSV.vcf.gz",
+        f"{O}/background/merged/background_summary.json",
+        expand(f"{C['resources']['gnomad_dir']}/gnomad_{{chrom}}{E}", chrom=CHROMS),
+    output: f"{O}/features/{{sid}}{E}"
+    log: f"{O}/logs/features/{{sid}}.log"
+    # context_version: bumped when the sample-context model changes, so Snakemake rebuilds the features
+    params: cohort=lambda w: "case" if w.sid in CASES else "truth", context_version="4-cna-or-marginal"
+    threads: R["features"]["threads"]
+    resources: **res("features")
+    shell: "{CLI} features --config {CONFIG} --sample {wildcards.sid} --cohort {params.cohort} 2> {log}"
+
+
+# -------------------------------------------------------------------- truth ---
+rule truth_germline:
+    input: f"{O}/calls/freebayes/{{sid}}.vcf.gz"
+    output: f"{O}/truth/germline/{{sid}}.conf{E}"
+    log: f"{O}/logs/truth_germline/{{sid}}.log"
+    resources: **res("features")
+    shell: "{CLI} truth-germline --config {CONFIG} --normal {wildcards.sid} 2> {log}"
+
+
+def truth_somatic_inputs(w):
+    t = T.set_index("sample_id").loc[w.sid]
+    if t["truth_set"] == "spike":
+        c, tag = w.sid.rsplit("_", 1)
+        return [f"{O}/spike/design/{c}/truth_{tag}.tsv", f"{O}/spike/realized/{w.sid}.tsv"]
+    return []
+
+
+rule truth_somatic:
+    input: truth_somatic_inputs
+    output: f"{O}/truth/somatic/{{sid}}{E}"
+    log: f"{O}/logs/truth_somatic/{{sid}}.log"
+    resources: **res("small")
+    shell: "{CLI} truth-somatic --config {CONFIG} --sample {wildcards.sid} 2> {log}"
+
+
+rule truth_labels:
+    input:
+        f"{O}/features/{{sid}}{E}",
+        f"{O}/truth/somatic/{{sid}}{E}",
+        lambda w: f"{O}/truth/germline/{T.set_index('sample_id').at[w.sid, 'normal_id']}.conf{E}",
+    output: f"{O}/truth/labels/{{sid}}{E}"
+    log: f"{O}/logs/truth_labels/{{sid}}.log"
+    resources: **res("features")
+    shell: "{CLI} truth-labels --config {CONFIG} --sample {wildcards.sid} 2> {log}"
+
+
+# -------------------------------------------------------------------- model ---
+rule label_model:
+    input: expand(f"{O}/features/{{s}}{E}", s=CASES)
+    output: f"{O}/labels/label_model.json"
+    log: f"{O}/logs/label_model.log"
+    resources: **res("train")
+    shell: "{CLI} label-model --config {CONFIG} 2> {log}"
+
+
+rule folds:
+    # depends on the case list: rebuilt whenever the sample sheet changes
+    input: f"{SHEETS}/samples.tsv"
+    params: cases=",".join(CASES)
+    output: f"{O}/splits/folds.json"
+    log: f"{O}/logs/folds.log"
+    resources: **res("small")
+    shell: "{CLI} folds --config {CONFIG} 2> {log}"
+
+
+rule cv:
+    input: f"{O}/labels/label_model.json", f"{O}/splits/folds.json", expand(f"{O}/features/{{s}}{E}", s=CASES)
+    output: f"{O}/models/cv/{{spec}}/fold{{k}}/metrics.json"
+    log: f"{O}/logs/cv/{{spec}}_fold{{k}}.log"
+    threads: R["train"]["threads"]
+    resources: **res("train")
+    shell: "export OMP_NUM_THREADS={threads} OPENBLAS_NUM_THREADS={threads} MKL_NUM_THREADS={threads}; "
+           "{CLI} cv --config {CONFIG} --spec {wildcards.spec} --fold {wildcards.k} 2> {log}"
+
+
+rule final:
+    input: f"{O}/labels/label_model.json", f"{O}/splits/folds.json", expand(f"{O}/features/{{s}}{E}", s=CASES)
+    output: f"{O}/models/final/{{spec}}/fit.json"
+    log: f"{O}/logs/final/{{spec}}.log"
+    threads: R["train"]["threads"]
+    resources: **res("train")
+    shell: "export OMP_NUM_THREADS={threads} OPENBLAS_NUM_THREADS={threads} MKL_NUM_THREADS={threads}; "
+           "{CLI} final --config {CONFIG} --spec {wildcards.spec} 2> {log}"
+
+
+rule predict_truth:
+    input: f"{O}/models/final/{{spec}}/fit.json", f"{O}/features/{{sid}}{E}"
+    output: f"{O}/predictions/truth/{{spec}}/{{sid}}{E}"
+    log: f"{O}/logs/predict_truth/{{spec}}_{{sid}}.log"
+    threads: 4
+    resources: **res("features")
+    shell: "export OMP_NUM_THREADS={threads}; {CLI} predict-truth --config {CONFIG} --spec {wildcards.spec} --sample {wildcards.sid} 2> {log}"
+
+
+# ------------------------------------------------------------------ analysis --
+rule benchmark:
+    input:
+        expand(f"{O}/predictions/truth/{{spec}}/{{s}}{E}", spec=SPECS, s=TRUTH),
+        expand(f"{O}/truth/labels/{{s}}{E}", s=TRUTH),
+        expand(f"{O}/comparators/{{m}}/{{s}}.vcf.gz", m=["mutect2_to", "mutect2_tn"] + COMP, s=TRUTH),
+        [f"{O}/truth/germline/{n}.conf{E}" for n in TRUTH_NORMALS],
+    output: f"{O}/results/benchmark/conformal_thresholds.json", f"{O}/results/benchmark/somatic_detection_summary.tsv"
+    log: f"{O}/logs/benchmark.log"
+    threads: R["analysis"]["threads"]
+    resources: **res("analysis")
+    shell: "{CLI} benchmark --config {CONFIG} 2> {log}"
+
+
+rule cohort_predictions:
+    input: f"{O}/results/benchmark/conformal_thresholds.json",
+           expand(f"{O}/models/cv/{C['model']['primary']}/fold{{k}}/metrics.json", k=range(K)),
+           expand(f"{O}/models/cv/{{spec}}/fold{{k}}/metrics.json", spec=SPECS, k=range(K))
+    output: f"{O}/predictions/cohort/DONE"
+    log: f"{O}/logs/cohort_predictions.log"
+    resources: **res("analysis")
+    shell: "{CLI} cohort-predictions --config {CONFIG} 2> {log} && touch {output}"
+
+
+rule cohort_summary:
+    input: f"{O}/predictions/cohort/DONE"
+    output: f"{O}/results/cohort/cohort_overview.json"
+    log: f"{O}/logs/cohort_summary.log"
+    threads: R["analysis"]["threads"]
+    resources: **res("analysis")
+    shell: "{CLI} cohort-summary --config {CONFIG} 2> {log}"
+
+
+rule clinical:
+    input: f"{O}/predictions/cohort/DONE"
+    output: f"{O}/results/clinical/per_case_clinical_summary.tsv"
+    log: f"{O}/logs/clinical.log"
+    resources: **res("analysis")
+    shell: "{CLI} clinical --config {CONFIG} 2> {log}"
+
+
+rule figures:
+    input: f"{O}/results/cohort/cohort_overview.json", f"{O}/results/clinical/per_case_clinical_summary.tsv",
+           f"{O}/results/benchmark/somatic_detection_summary.tsv"
+    output: f"{O}/results/figures/DONE"
+    log: f"{O}/logs/figures.log"
+    resources: **res("small")
+    shell: "{CLI} figures --config {CONFIG} 2> {log}"
+
+
+rule report:
+    input: f"{O}/results/figures/DONE"
+    output: f"{O}/results/results_summary.md"
+    log: f"{O}/logs/report.log"
+    resources: **res("small")
+    shell: "{CLI} report --config {CONFIG} 2> {log}"

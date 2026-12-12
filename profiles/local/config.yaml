@@ -1,0 +1,6 @@
+cores: 20
+resources: [mem_mb=200000]
+latency-wait: 30
+rerun-incomplete: true
+keep-going: true
+printshellcmds: true

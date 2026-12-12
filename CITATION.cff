@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use OrigoVar, please cite this software."
+title: "OrigoVar: weakly supervised variant-origin classification from a single whole-genome sample"
+version: 1.0.0
+repository-code: "https://github.com/FPalizban/OrigoVar"
+url: "https://fpalizban.github.io/OrigoVar/"
+keywords: [pediatric leukemia, tumor-only sequencing, variant origin, weak supervision, germline filtering, conformal prediction, clonal hematopoiesis]
+authors:
+  - family-names: Palizban
+    given-names: Fahimeh
+  - family-names: Hakonarson
+    given-names: Hakon

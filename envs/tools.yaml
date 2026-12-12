@@ -1,0 +1,11 @@
+# Variant callers and comparators (GATK Mutect2, FreeBayes). Manta 1.6 needs Python 2: envs/manta.yaml.
+name: origovar-tools
+channels: [conda-forge, bioconda, nodefaults]
+dependencies:
+  - gatk4=4.6.2.0
+  - freebayes=1.3.6
+  - samtools>=1.19
+  - bcftools>=1.19
+  - htslib>=1.19
+  - bwa
+  - mosdepth

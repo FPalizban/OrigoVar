@@ -1,0 +1,14 @@
+config/sheets/
+resources/
+slurm_logs/
+.snakemake/
+__pycache__/
+*.pyc
+config/config.yaml
+work/
+*.sif
+*.parquet
+*.bam
+*.cram
+*.vcf.gz
+origovar_share/

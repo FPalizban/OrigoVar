@@ -1,0 +1,24 @@
+{
+  "title": "OrigoVar: weakly supervised variant-origin classification from a single whole-genome sample",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Palizban, Fahimeh",
+      "affiliation": "Center for Applied Genomics, Children's Hospital of Philadelphia"
+    },
+    {
+      "name": "Hakonarson, Hakon",
+      "affiliation": "Center for Applied Genomics, Children's Hospital of Philadelphia"
+    }
+  ],
+  "keywords": [
+    "pediatric leukemia",
+    "tumor-only sequencing",
+    "variant origin",
+    "weak supervision",
+    "germline filtering",
+    "conformal prediction"
+  ],
+  "description": "OrigoVar classifies every small variant in one whole-genome sample as germline, somatic, clonal-hematopoiesis-like or artifact without a matched normal, using weak supervision, tumor-fraction context and conformal prediction. Includes a Snakemake workflow, a synthetic end-to-end test, the public SEQC2 benchmark builder and aggregate results.",
+  "notes": "Funding: Institutional Development Funds from the Children's Hospital of Philadelphia to the Center for Applied Genomics, and the Children's Hospital of Philadelphia Endowed Chair in Genomic Research to Hakon Hakonarson."
+}

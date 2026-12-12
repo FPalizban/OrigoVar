@@ -1,0 +1,57 @@
+ts	tf	set	P	R	F1
+seqc2	0.1	Mutect2 TN (paired reference)	0.994	0.134	0.237
+seqc2	0.1	Mutect2 TO	0.164	0.184	0.173
+seqc2	0.1	Mutect2 TO - ours germline	0.576	0.184	0.278
+seqc2	0.1	Mutect2 TO - ours germline/artifact	0.207	0.029	0.05
+seqc2	0.1	Mutect2 TO - seen in cohort controls	0.41	0.175	0.245
+seqc2	0.1	Mutect2 TO & ours somatic	0.305	0.025	0.047
+seqc2	0.1	ours: somatic	0.011	0.028	0.016
+seqc2	0.2	Mutect2 TN (paired reference)	0.994	0.353	0.521
+seqc2	0.2	Mutect2 TO	0.315	0.465	0.375
+seqc2	0.2	Mutect2 TO - ours germline	0.67	0.456	0.543
+seqc2	0.2	Mutect2 TO - ours germline/artifact	0.534	0.16	0.246
+seqc2	0.2	Mutect2 TO - seen in cohort controls	0.591	0.445	0.508
+seqc2	0.2	Mutect2 TO & ours somatic	0.662	0.154	0.249
+seqc2	0.2	ours: somatic	0.057	0.162	0.085
+seqc2	0.4	Mutect2 TN (paired reference)	0.993	0.617	0.761
+seqc2	0.4	Mutect2 TO	0.351	0.68	0.463
+seqc2	0.4	Mutect2 TO - ours germline	0.601	0.575	0.588
+seqc2	0.4	Mutect2 TO - ours germline/artifact	0.613	0.355	0.449
+seqc2	0.4	Mutect2 TO - seen in cohort controls	0.629	0.653	0.641
+seqc2	0.4	Mutect2 TO & ours somatic	0.688	0.346	0.46
+seqc2	0.4	ours: somatic	0.087	0.364	0.141
+seqc2	0.6	Mutect2 TN (paired reference)	0.989	0.739	0.846
+seqc2	0.6	Mutect2 TO	0.207	0.763	0.325
+seqc2	0.6	Mutect2 TO - ours germline	0.329	0.525	0.405
+seqc2	0.6	Mutect2 TO - ours germline/artifact	0.552	0.375	0.446
+seqc2	0.6	Mutect2 TO - seen in cohort controls	0.534	0.733	0.618
+seqc2	0.6	Mutect2 TO & ours somatic	0.628	0.365	0.462
+seqc2	0.6	ours: somatic	0.082	0.385	0.136
+seqc2	0.8	Mutect2 TN (paired reference)	0.989	0.799	0.884
+seqc2	0.8	Mutect2 TO	0.125	0.803	0.217
+seqc2	0.8	Mutect2 TO - ours germline	0.135	0.455	0.208
+seqc2	0.8	Mutect2 TO - ours germline/artifact	0.485	0.341	0.401
+seqc2	0.8	Mutect2 TO - seen in cohort controls	0.433	0.771	0.554
+seqc2	0.8	Mutect2 TO & ours somatic	0.69	0.328	0.444
+seqc2	0.8	ours: somatic	0.1	0.348	0.155
+spike	0.3	Mutect2 TN (paired reference)	1.0	0.501	0.668
+spike	0.3	Mutect2 TO	0.03	0.749	0.058
+spike	0.3	Mutect2 TO - ours germline	0.229	0.749	0.351
+spike	0.3	Mutect2 TO - ours germline/artifact	0.009	0.023	0.013
+spike	0.3	Mutect2 TO - seen in cohort controls	0.116	0.719	0.2
+spike	0.3	Mutect2 TO & ours somatic	0.015	0.019	0.017
+spike	0.3	ours: somatic	0.0	0.02	0.001
+spike	0.6	Mutect2 TN (paired reference)	1.0	0.792	0.884
+spike	0.6	Mutect2 TO	0.035	0.885	0.068
+spike	0.6	Mutect2 TO - ours germline	0.259	0.878	0.4
+spike	0.6	Mutect2 TO - ours germline/artifact	0.212	0.669	0.322
+spike	0.6	Mutect2 TO - seen in cohort controls	0.135	0.851	0.233
+spike	0.6	Mutect2 TO & ours somatic	0.352	0.668	0.461
+spike	0.6	ours: somatic	0.011	0.676	0.023
+spike	0.9	Mutect2 TN (paired reference)	1.0	0.881	0.937
+spike	0.9	Mutect2 TO	0.035	0.874	0.067
+spike	0.9	Mutect2 TO - ours germline	0.095	0.266	0.14
+spike	0.9	Mutect2 TO - ours germline/artifact	0.054	0.142	0.079
+spike	0.9	Mutect2 TO - seen in cohort controls	0.133	0.839	0.23
+spike	0.9	Mutect2 TO & ours somatic	0.103	0.141	0.12
+spike	0.9	ours: somatic	0.002	0.146	0.005

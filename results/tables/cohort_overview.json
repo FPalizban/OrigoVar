@@ -1,0 +1,14 @@
+{
+ "n_cases": 23,
+ "total_calls": 471425845,
+ "median_per_case": {
+  "n_calls": 21332969.0,
+  "n_germline": 4514695.0,
+  "n_somatic": 216892.0,
+  "n_CH_like": 0.0,
+  "n_artifact": 16521037.0,
+  "n_resolved": 21251192.0,
+  "n_discovery": 66340.0
+ },
+ "n_unresolved_qual20": 1271010
+}

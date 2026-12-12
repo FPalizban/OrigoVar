@@ -1,0 +1,18 @@
+# CH-like genes (as hard-coded in the manuscript model); 17 genes
+ASXL1
+BCOR
+BCORL1
+CBL
+CHEK2
+DNMT3A
+GNAS
+IDH1
+IDH2
+JAK2
+PPM1D
+RUNX1
+SF3B1
+SRSF2
+TET2
+TP53
+U2AF1

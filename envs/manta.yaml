@@ -1,0 +1,5 @@
+name: origovar-manta
+channels: [conda-forge, bioconda, nodefaults]
+dependencies:
+  - manta=1.6.0
+  - python=2.7
